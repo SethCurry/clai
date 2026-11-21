@@ -1,6 +1,6 @@
 ---
 title: "Writing Plugins"
-description: "Package Clojure code as a clai plugin jar, hook into session namespaces and system prompts, and choose which plugins an agent configuration runs."
+description: "Package Clojure code as a clai plugin jar, hook into session namespaces and system prompts, and add per-namespace tools."
 summary: "Middleware-style hooks without forking the harness."
 date: 2026-11-21T12:30:00-05:00
 lastmod: 2026-11-21T12:30:00-05:00
@@ -10,8 +10,8 @@ toc: true
 ---
 
 clai can load plugins from Clojure jars. A plugin can change how session
-namespaces are created, how system prompts are assembled, and what happens
-before and after prompts and agent messages.
+namespaces are created and extended, how system prompts are assembled, and
+what happens before and after prompts and agent messages.
 
 Installed plugins are stored in the `plugin` table in PostgreSQL. The daemon
 loads enabled plugins at startup, and `clai.repl/connect!` loads them when it
@@ -76,18 +76,48 @@ A `:user-prompt-*` hook may also return a map with a `:messages` key. Hook
 exceptions are logged and ignored, so a broken plugin does not take down a
 session.
 
-`:namespace-builder` hooks are useful for adding functions to session
-namespaces:
+### Adding per-namespace tools
+
+`:namespace-builder` is the hook for adding tools to a session namespace. It
+wraps `clai.repl/namespace-builder`: `ctx` has `:opts` and `:plugin`, and
+calling `(next ctx)` returns the namespace the default builder created. That
+namespace is `sessions.<id>` unless `:opts` supplied a `:namespace`.
+
+Because the namespace belongs to one session, a Var interned here is a
+per-session tool. It can read the namespace's `current-session` binding, use
+the plugin's configuration, and is visible only in that session's namespace:
 
 ```clojure
-(defn plugin [_config]
+(defn plugin [{:keys [deploy-command]}]
   {:hooks
    {:namespace-builder
     (fn [ctx next]
       (let [ns (next ctx)]
-        (intern ns 'deploy! (fn [] (println "deploying")))
-        ns))}}})
+        (intern ns 'deploy!
+                (fn []
+                  (let [session (var-get (ns-resolve ns 'current-session))]
+                    (println "deploying" (:sessionId session)
+                             "from" (:cwd session))
+                    (clojure.java.shell/sh "sh" "-c" deploy-command
+                                           :dir (:cwd session)))))
+        ns))}})
 ```
+
+That tool is now available to code evaluated in `sessions.<id>`, including
+the web REPL panel and an `eval_clojure` call that names that namespace. It is
+a Clojure tool for evaluated code, not a new entry in the model's JSON tool
+list; to give the model a first-class tool, add a `{:id :handler :spec}` map
+to the agent's registry instead (see [Tools and sub-agents](/docs/guides/tools-and-subagents/)).
+
+Namespace building runs on `new!`, `resume!`, and whenever the web UI loads a
+session. A hook may therefore run more than once for the same namespace;
+`intern` replaces the Var, while other definitions made in an existing
+namespace stay in place.
+
+`:namespace-builder` hooks see the selection in `:opts`' `:plugins` key.
+`clai.repl/new!` and `resume!` do not set one, so every registered plugin's
+builder hook runs when they create a namespace. The active-plugin selection
+for the other hooks is described in [Choosing active plugins](#choosing-active-plugins).
 
 ## Installing a plugin
 

@@ -58,7 +58,9 @@ documents the protocol.
 ## REPL panel
 
 The REPL panel evaluates Clojure in the daemon's own JVM through nREPL. It
-defaults to the selected session's `sessions.<id>` namespace.
+defaults to the selected session's `sessions.<id>` namespace. That namespace
+carries the session's `current-session` and `*cwd*`, so the panel, the
+terminal REPL, and the agent's next evaluation all act on the same session.
 
 It is the same runtime the agent's `eval_clojure` runs in, just with a browser
 in front of it. A function you redefine in the panel is live for the agent's
@@ -84,8 +86,10 @@ sidebar, and the stored configuration overrides the file default for that
 session.
 
 A `null` tool list means the agent's default registry; an empty array disables
-tools for sessions that select the configuration. A `null` plugin list means
-every enabled plugin; an empty array disables plugins.
+tools for sessions that select the configuration. Because the resolved tool
+registry is bound to the session, changing its configuration changes what the
+next prompt can call without affecting another session. A `null` plugin list
+means every enabled plugin; an empty array disables plugins.
 
 ## Other pages
 

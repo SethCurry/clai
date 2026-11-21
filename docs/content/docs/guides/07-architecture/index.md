@@ -64,6 +64,12 @@ sharing the database sees the same conversations. Resume after a crash, the
 **Stats** page, and compaction that never rewrites history are all reads over
 that log.
 
+Each session also maps to one Clojure namespace, `sessions.<id>`. The
+namespace holds the session's `current-session` and `*cwd*` Vars, so the
+REPL, the web REPL panel, and code evaluated by the agent address the same
+session. Namespace construction is the `:namespace-builder` plugin hook, which
+is how a plugin adds per-namespace tools.
+
 Other tables in the same schema hold agent configurations, plugins, git
 repositories and worktrees, notes, users, and authentication tokens.
 
@@ -95,7 +101,11 @@ harness is editable while it runs.
 
 A tool is a map of `{:id :handler :spec}`. Registries are immutable maps owned
 per agent, so a sub-agent can have a narrower tool set without affecting its
-parent. See [Tools and sub-agents](/docs/guides/tools-and-subagents/).
+parent. A session's stored agent configuration narrows that registry further,
+so the tool set is bound to the session. The loop passes each handler the
+session context (`:session-id`, `:cwd`, `:tool-registry`, and live clients),
+and `eval_clojure` exposes that context to evaluated code. See
+[Tools and sub-agents](/docs/guides/tools-and-subagents/).
 
 ## Contracts at runtime
 

@@ -1,6 +1,6 @@
 ---
 title: "Namespaces"
-description: "A map of the clai source tree: the REPL client, agent loop, providers, tools, daemon, storage, plugins, events, and shell helpers."
+description: "A map of the clai source tree, plus how sessions map to Clojure namespaces and how each namespace is bound to its session's tools."
 summary: "Where things live in the source tree."
 date: 2026-11-21T12:30:00-05:00
 lastmod: 2026-11-21T12:30:00-05:00
@@ -8,6 +8,39 @@ draft: false
 weight: 6
 toc: true
 ---
+
+## Sessions and namespaces
+
+Every session has exactly one Clojure namespace, `sessions.<id>`.
+`clai.repl/session-ns` derives the symbol from a session map or id, replacing
+anything outside letters, digits, `.`, `_`, and `-` with `_`.
+`clai.repl/namespace-builder` creates or refreshes it: a fresh namespace is
+seeded from `user` and the `clai.repl` helpers, while an existing one keeps
+the definitions made in it. The builder also interns the session's
+`current-session` and `*cwd*` Vars, which is what keeps evaluations in that
+namespace pointed at its session.
+
+The web daemon calls the same builder when it loads a session, so the REPL
+panel and `clai.repl` address the same namespace. Namespace construction is a
+plugin hook: `:namespace-builder` can change the options, intern extra Vars,
+or replace the resulting namespace entirely.
+
+| Piece | Role |
+| ----- | ---- |
+| `clai.repl/session-ns` | Session map or id &rarr; `sessions.<id>` symbol. |
+| `clai.repl/namespace-builder` | Builds or refreshes the namespace and runs the plugin hooks. |
+| `current-session` (in the namespace) | The session map selected there. |
+| `*cwd*` (in the namespace) | The directory shell helpers resolve against. |
+| `clai.agent.tools.schema/tool-ctx` | The session context passed to tool handlers (`:session-id`, `:cwd`, `:tool-registry`, ...). |
+
+The tools a session can call are resolved from its agent configuration, not
+from the namespace itself. `eval_clojure` binds the session's tool context to
+`clai.agent.tools.builtin.eval/*context*`, so the `clai.home.core` helpers
+report that session's live registry. The
+[Using the REPL guide](/docs/guides/using-the-repl/#tools-follow-the-session)
+explains the layers, and the
+[plugin hooks reference](/docs/reference/plugin-hooks/#adding-per-namespace-tools)
+shows how a plugin adds per-namespace tools.
 
 ## Landmarks
 

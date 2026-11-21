@@ -109,10 +109,16 @@ event log remains a complete audit trail. A budget of `0` disables compaction.
 every built-in tool; set it to `[]` to disable tools entirely. Unknown ids are
 skipped, and the order is the order the model sees.
 
+The resolved registry is bound to the session whose configuration selected
+it. Two sessions in one process can offer different tools, and `eval_clojure`
+sees the session's live registry through the context it binds. See
+[Tools and sub-agents](/docs/guides/tools-and-subagents/#a-sessions-tool-set).
+
 `:plugins` selects which registered plugins run. Omit it (or use `null`) for
 every enabled plugin, `[]` for none, or a list of plugin names or database ids.
-A session's stored agent configuration overrides both defaults. See
-[Writing plugins](/docs/guides/writing-plugins/).
+A session's stored agent configuration overrides both defaults. Plugins can
+also add per-namespace tools through the `:namespace-builder` hook; see
+[Writing plugins](/docs/guides/writing-plugins/#adding-per-namespace-tools).
 
 ## Per-project instructions
 

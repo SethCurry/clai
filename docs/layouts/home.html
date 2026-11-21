@@ -28,6 +28,18 @@
           <h2 class="h4">Tools are Clojure values</h2>
           <p>A tool is a map of <code>{:id :handler :spec}</code>. Registries are immutable maps owned per agent, and adding a tool is <code>assoc</code>.</p>
         </div>
+        <div class="row-lg-5">
+          <h2 class="h4">Sessions are namespaces</h2>
+          <p>Every session maps to <code>sessions.&lt;id&gt;</code>, seeded from <code>user</code> with its own <code>current-session</code> and <code>*cwd*</code>. The REPL, the web panel, and the agent's next evaluation all address the same session binding.</p>
+        </div>
+        <div class="row-lg-5">
+          <h2 class="h4">Tools follow the session</h2>
+          <p>A session's agent configuration chooses its tool registry. <code>eval_clojure</code> binds that live registry into the session context, so <code>(tools)</code> reports exactly what the session can call &mdash; not a global list.</p>
+        </div>
+        <div class="row-lg-5">
+          <h2 class="h4">Plugins extend a namespace</h2>
+          <p>A <code>:namespace-builder</code> hook can intern extra Vars into a session namespace, giving one session its own Clojure helpers and per-namespace tools without touching global state.</p>
+        </div>
       </div>
     </div>
   </section>

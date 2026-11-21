@@ -14,6 +14,36 @@ model sees; the `:handler` is `(fn [args ctx] ...)`. Registries are immutable
 maps owned per agent, so enabling a subset for one agent does not affect
 another.
 
+## Session binding
+
+A session's active tools come from the agent's base registry narrowed by the
+session's stored agent configuration. The configuration's `:tools` vector
+selects ids, `nil` keeps the whole base registry, and `[]` disables tools for
+that session. The resolved registry belongs to the session, not the process,
+so two sessions can run with different tools at the same time.
+
+Each session also maps to a Clojure namespace, `sessions.<id>`, which holds
+the `current-session` binding for its session. Tool handlers receive the
+session context (`:cwd`, `:session-id`, `:tool-registry`, clients, and limits)
+as described by `clai.agent.tools.schema/tool-ctx`. `eval_clojure` binds that
+context to `clai.agent.tools.builtin.eval/*context*`, so the helpers in
+`clai.home.core` can report the live session and its registry:
+
+```clojure
+;; inside an eval_clojure call
+(tools)          ; every tool this session can call, sorted by id
+(tool "read_file") ; one tool's full JSON schema
+(context)        ; :session-id, :cwd, :model, :tool-registry ...
+```
+
+From a plain REPL without a bound context, inspect the agent directly with
+`(:tool-registry (repl/connect!))` or `(:base-tool-registry (repl/connect!))`.
+
+A plugin can add Clojure tools to one session namespace through the
+`:namespace-builder` hook. Those are Vars for evaluated code rather than new
+entries in the model's JSON tool list; see
+[Adding per-namespace tools](/docs/reference/plugin-hooks/#adding-per-namespace-tools).
+
 ## Files
 
 | Tool             | Arguments                        | Notes                                                            |

@@ -43,11 +43,15 @@ Once the runtime is shared, several other decisions follow naturally:
 - **Tools are Clojure values.** A tool is `{:id :handler :spec}`: an
   LLM-facing JSON schema plus a plain function. Registries are immutable maps
   owned per agent, so two agents in one process can offer different tool sets.
-  There is no bespoke extension DSL, because the language already is one.
+  A session's stored configuration narrows that registry, so the tools the
+  model is offered are bound to the session, not just the process. There is no
+  bespoke extension DSL, because the language already is one.
 - **Session namespaces keep work separate.** Every session gets
   `sessions.<id>`, seeded from `user`, with its own `*cwd*` and
   `current-session`. Two sessions do not fight over a directory or a helper
   Var, and a session's definitions survive for the life of the process.
+  Because the namespace is the session's handle, plugins can add
+  per-namespace tools to it through the `:namespace-builder` hook.
 - **Sessions are an append-only event log.** Every prompt, thought, message,
   and tool call is one typed row in PostgreSQL. History, resume, compaction,
   and the usage dashboard are reads over that log. Nothing is reconstructed

@@ -1,5 +1,7 @@
 # clai
 
+More docs available at [https://clai.scurry.io](https://clai.scurry.io)
+
 **An AI agent harness written in Clojure, where the agent and I work in the
 same live JVM.**
 
@@ -18,13 +20,6 @@ events, and holds my REPL. The agent can read its own source, redefine a
 function, reload a namespace and keep going. So can I, in the same process,
 at the same time. Clojure is the shared language between the human and the
 agent, not just the implementation language of the server.
-
-> **This is a personal project, not a product.**
-> There is no released version, no compatibility promise, and no support. I
-> wrote it for myself; you are welcome to read it, steal from it, or run it,
-> but expect a moving target. Most of the code in this repository was written
-> by `clai` itself, running in this harness — which is the point, and also a
-> fair warning that the style drifts from namespace to namespace.
 
 ---
 

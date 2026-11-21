@@ -1,6 +1,6 @@
 ---
 title: "Plugin Hooks"
-description: "Complete reference for clai plugin descriptors, hook priority and ordering, the context each hook receives, and the values a hook may return."
+description: "Complete reference for clai plugin descriptors, hook priority, contexts, return values, and per-namespace tools."
 summary: "The middleware contract behind plugin jars."
 date: 2026-11-21T12:30:00-05:00
 lastmod: 2026-11-21T12:30:00-05:00
@@ -61,24 +61,48 @@ A `:user-prompt-*` hook may also return a map with a `:messages` key. Hook
 exceptions are logged and ignored, so a broken plugin does not take down a
 session.
 
-## Adding Vars to session namespaces
+## Adding per-namespace tools
 
 `:namespace-builder` is middleware around
-`clai.repl/namespace-builder`. Call `next` to get the default namespace, then
-intern into it:
+`clai.repl/namespace-builder`. The context carries `:opts` &mdash; the options
+map passed to the builder, with `:session`, `:cwd`, `:namespace`,
+`:seed-from`, and optionally `:plugins` &mdash; plus `:plugin`. Call
+`(next ctx)` to get the default namespace, then intern into it:
 
 ```clojure
-(defn plugin [_config]
+(defn plugin [{:keys [deploy-command]}]
   {:hooks
    {:namespace-builder
     (fn [ctx next]
       (let [ns (next ctx)]
-        (intern ns 'deploy! (fn [] (println "deploying")))
-        ns))}}})
+        (intern ns 'deploy!
+                (fn []
+                  (let [session (var-get (ns-resolve ns 'current-session))]
+                    (println "deploying" (:sessionId session)
+                             "from" (:cwd session))
+                    (clojure.java.shell/sh "sh" "-c" deploy-command
+                                           :dir (:cwd session)))))
+        ns))}})
 ```
 
-Replacing the builder outright is allowed: return a different namespace
-without calling `next`.
+Every session has its own namespace, so a Var interned by this hook is a
+per-session tool: it can read that namespace's `current-session` binding,
+close over the plugin's configuration, and is visible only in `sessions.<id>`.
+The model reaches it by naming the namespace in `eval_clojure`
+(`namespace: "sessions.12"`), and a user reaches it from the REPL or the web
+REPL panel. It is not automatically an entry in the model's JSON tool list;
+for that, add a `{:id :handler :spec}` map to the agent's registry.
+
+Namespace building runs on `new!`, `resume!`, and when the web UI loads a
+session, so the hook may run more than once for the same namespace. `intern`
+replaces the Var; other definitions made in an existing namespace stay in
+place. Replacing the builder outright is allowed: return a different
+namespace without calling `next`.
+
+`:namespace-builder` hooks read their selection from `:opts`' `:plugins` key.
+`clai.repl/new!` and `resume!` do not set one, so every registered plugin's
+builder hook runs when they build a namespace. The other hooks use the
+session's active-plugin selection described under [Selecting plugins](#selecting-plugins).
 
 ## System prompts
 

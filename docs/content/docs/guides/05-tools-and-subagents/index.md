@@ -1,6 +1,6 @@
 ---
 title: "Tools and Sub-agents"
-description: "See what clai's built-in tools do, how per-agent tool registries work, and how spawn_agent runs an isolated sub-agent with its own prompt and model."
+description: "See what clai's built-in tools do, how a session's tool registry is resolved, and how spawn_agent runs an isolated sub-agent with its own prompt and model."
 summary: "Files, shell, Clojure evaluation, LSP, notes, OpenProject, and sub-agents."
 date: 2026-11-21T12:30:00-05:00
 lastmod: 2026-11-21T12:30:00-05:00
@@ -45,12 +45,53 @@ plain function `(fn [args ctx] ...)`. There is no global tool registry.
 Registries are immutable maps owned per agent, so two agents in one process
 can offer different tool sets. Adding a tool is `assoc`.
 
-`eval_clojure` can inspect the calling agent's live registry:
+## A session's tool set
+
+The agent owns the base registry; a session gets the subset its stored agent
+configuration selects. The layers are:
+
+| Layer | What it owns | Selected by |
+| ----- | ------------ | ----------- |
+| Agent base registry | Every tool the process can offer | `make-agent`'s `:tool-registry` / `:tools`, or the built-ins |
+| Session registry | The tools offered on this session's prompt | The session's agent configuration `:tools` vector |
+| Session namespace | The binding that points evaluations at this session | `sessions.<id>`, `current-session`, `*cwd*` |
+
+A `:tools` value of `nil` means the whole base registry, `[]` disables tools,
+and a vector of ids selects exactly those tools. Because the choice is stored
+on the session's configuration, two sessions in one process can run with
+different tools at the same time.
+
+A tool handler receives a context map with the session's `:cwd`,
+`:session-id`, `:tool-registry`, and live clients. `eval_clojure` also binds
+that context to `clai.agent.tools.builtin.eval/*context*`, which is what the
+`clai.home.core` helpers read:
 
 ```clojure
-(tools)          ; every tool this agent can use, sorted by id
+;; inside an eval_clojure call
+(tools)          ; every tool this session can call, sorted by id
 (tool "read_file") ; the full JSON schema of one tool
+(context)        ; :session-id, :cwd, :model, :tool-registry ...
 ```
+
+The helpers report the live registry of the session they run in, not a global
+list. Outside a tool call there is no bound context, so inspect the agent
+directly with `(:tool-registry (repl/connect!))` or
+`(:base-tool-registry (repl/connect!))`.
+
+### Per-namespace tools from plugins
+
+A plugin extends one session namespace through the `:namespace-builder` hook.
+The hook receives the namespace about to be returned and can `intern` extra
+Vars into it. Since the namespace maps to a single session, those Vars are
+per-session tools: they can read `current-session`, close over the plugin's
+configuration, and are visible only in `sessions.<id>`.
+
+They are Clojure tools for evaluated code, not additional entries in the
+model's JSON tool list. The model reaches one by naming the session namespace
+in `eval_clojure` (`namespace: "sessions.12"`); to add a tool to the model's
+tool list itself, add a `{:id :handler :spec}` map to the registry. The
+[Writing plugins guide](/docs/guides/writing-plugins/#adding-per-namespace-tools)
+has a complete example.
 
 ## Sub-agents
 

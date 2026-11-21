@@ -42,6 +42,29 @@ reads like a conversation rather than a blocking call.
 
 ## Session namespaces
 
+Every session maps to exactly one Clojure namespace:
+
+| Session | Namespace |
+| ------- | --------- |
+| `{:sessionId "12" :cwd "/repo"}` | `sessions.12` |
+
+`clai.repl/session-ns` turns a session map (or a bare id) into that symbol.
+Characters outside letters, digits, `.`, `_`, and `-` become `_`, so even a
+database id that is not namespace-safe has a stable name. `new!` and
+`resume!` build the namespace through `clai.repl/namespace-builder` and then
+move the REPL into it with `in-ns`. The web daemon does the same when a
+session loads, so the browser's REPL panel evaluates in the namespace the
+session already owns. A session namespace is created on first use and reused
+on later visits.
+
+A fresh session namespace is seeded from `user`: it gets `user`'s aliases and
+Vars, plus the `clai.repl` helpers. It also gets two Vars of its own:
+
+| Var | Holds |
+| --- | ----- |
+| `current-session` | The session map selected in this namespace. |
+| `*cwd*` | The directory shell helpers resolve against. |
+
 Every session gets its own namespace for three reasons:
 
 - Two sessions do not fight over `*cwd*` or over a helper Var one of them
@@ -60,6 +83,94 @@ the builder entirely.
 current-session           ; the session map selected in this namespace
 *cwd*                     ; the directory shell helpers resolve against
 ```
+
+### The namespace is bound to its session
+
+The two local Vars are the binding between a namespace and a session.
+`clai.repl/current-session-id` resolves `current-session` in the calling
+namespace first, so `sessions.12` keeps acting on session 12 even after
+another `new!` selects a different session elsewhere. The global
+`clai.repl/current-session` is only the fallback for code that runs outside a
+session namespace.
+
+Because the binding lives in the namespace, it travels with every evaluation.
+`(prompt! ...)` from `sessions.12` prompts session 12, and
+`(binding [*cwd* ...] ...)` changes the working directory for that namespace
+without touching another session's.
+
+## Tools follow the session
+
+A session namespace is not a second tool registry. The tools available to a
+session are resolved from the agent and the stored agent configuration that
+drive that session:
+
+| Layer | What it owns | Selected by |
+| ----- | ------------ | ----------- |
+| Agent base registry | Every tool the process can offer | `make-agent`'s `:tool-registry` / `:tools`, or the built-ins |
+| Session registry | The tools actually offered on this session's prompt | The session's agent configuration `:tools` vector |
+| Session namespace | The binding that points evaluations at this session | `sessions.<id>`, `current-session`, `*cwd*` |
+
+An agent owns an immutable base registry of `{:id tool}` maps. A session's
+agent configuration can narrow that registry with its `:tools` vector; the
+resolved registry is what the model is offered for that session, and it can
+differ from another session in the same process. Tool handlers receive a
+context map with the session's `:cwd`, `:session-id`, `:tool-registry`, and
+live clients, so a tool can act on the session rather than on global state.
+
+When the agent runs `eval_clojure`, it binds that same context to
+`clai.agent.tools.builtin.eval/*context*`. The helpers in `clai.home.core`
+read it, which is why they report the live session rather than a remembered
+list:
+
+```clojure
+;; inside an eval_clojure call
+(tools)                  ; every tool this session can call, from its live registry
+(tool "read_file")       ; that tool's full JSON schema
+(context)                ; :session-id, :cwd, :model, :tool-registry ...
+(session)                ; the stored session row, without its history
+```
+
+Outside a tool call there is no bound context, so `(tools)` in a plain REPL
+has nothing to read. To inspect the agent's registry directly, use
+`(:tool-registry (repl/connect!))` or the full base registry under
+`:base-tool-registry`.
+
+### Per-namespace tools from plugins
+
+The `:namespace-builder` hook is where a plugin can add tools to one session
+namespace. It wraps `clai.repl/namespace-builder`, receives the namespace
+being built, and can `intern` its own Vars into it. Because the namespace
+belongs to a single session, those Vars are per-session tools: they are
+visible only in `sessions.<id>` and can close over the plugin's configuration
+or read the namespace's `current-session`.
+
+```clojure
+(defn plugin [{:keys [deploy-command]}]
+  {:hooks
+   {:namespace-builder
+    (fn [ctx next]
+      (let [ns (next ctx)]
+        (intern ns 'deploy!
+                (fn []
+                  (let [session (var-get (ns-resolve ns 'current-session))]
+                    (println "deploying" (:sessionId session)
+                             "from" (:cwd session))
+                    (clojure.java.shell/sh "sh" "-c" deploy-command
+                                           :dir (:cwd session)))))
+        ns))}})
+```
+
+After the hook runs, `deploy!` is an ordinary Var in that session's
+namespace. The model can reach it through `eval_clojure` by naming the
+session namespace (`namespace: "sessions.12"`), and you can call it from the
+REPL panel or your terminal REPL. These are namespace tools, not new LLM tool
+specs; to add a tool to the model's actual tool list, add a
+`{:id :handler :spec}` map to the agent's registry as described in
+[Tools and sub-agents](/docs/guides/tools-and-subagents/#tools-are-values).
+
+Namespace building runs again when a session is resumed or loaded in the web
+UI. `intern` replaces the Var, while other definitions made in an existing
+namespace stay in place.
 
 ## Shell helpers
 
@@ -89,20 +200,21 @@ JVM, in `clai.home.core` by default. That namespace is seeded with helpers for
 exactly this situation:
 
 ```clojure
-;; what the agent runs, and what prints in your REPL
+;; what the agent runs inside an eval_clojure call
 (help)                     ; a cheat sheet of what this namespace offers
-(tools)                    ; the tool registry of the calling agent, live
-(context)                  ; this session's id, model, cwd
+(tools)                    ; every tool the session can call, from its live registry
+(context)                  ; this session's id, model, cwd, and tool registry
 (history)                  ; the stored messages of this session
 (vars 'clai.util)          ; the Vars of a namespace in this process
 (var-detail "clai.util" "error-message")
 ```
 
 During the call, the session context is bound to `*context*`, so evaluated
-code can ask what session it is running in. Everything it defines stays: a
-`def` made by one tool call is there in the next one. And `clai.home.core` is
-an ordinary namespace in your JVM. You can `in-ns` into it, or name a Var
-fully qualified, and inspect exactly what the agent left behind.
+code can ask what session it is running in and which tools that session has.
+Everything it defines stays: a `def` made by one tool call is there in the next
+one. And `clai.home.core` is an ordinary namespace in your JVM. You can
+`in-ns` into it, or name a Var fully qualified, and inspect exactly what the
+agent left behind.
 
 The agent is encouraged to `def` values worth keeping rather than hiding them
 in a `let`, so a `(def ...)` appears in transcripts where you would not expect

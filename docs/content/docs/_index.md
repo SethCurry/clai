@@ -23,6 +23,13 @@ clai is an AI agent harness written in Clojure. The agent and the developer
 share one live JVM: the same process serves the web UI, holds your REPL, and
 evaluates the code the agent writes.
 
+Every session maps to a Clojure namespace, `sessions.<id>`. That namespace
+carries the session binding (`current-session` and `*cwd*`), and the tools the
+session can use are resolved from its agent configuration. Namespace creation
+goes through the `:namespace-builder` plugin hook, so a plugin can add
+per-namespace tools and helpers for one session at a time.
+
 Start with [Getting Started](/docs/guides/getting-started/), then read
 [Using the REPL](/docs/guides/using-the-repl/) for the part that makes clai
-different.
+different. [Writing Plugins](/docs/guides/writing-plugins/) covers extending a
+session namespace without forking the harness.
