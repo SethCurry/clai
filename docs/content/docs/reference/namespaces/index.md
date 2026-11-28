@@ -111,6 +111,7 @@ Aliases cover `eval`, `registry`, `sessions`, `clj`, `plugins`, `json`,
 | `clai.shell.git`    | `status`, `diff`, `log`, `commit`, `checkout`, `branches`, `blame`   |
 | `clai.shell.docker` | `ps`, `containers`, `inspect`, `logs`, `exec`, `compose-up`, `compose-down` |
 | `clai.shell.task`   | `list`, `tasks`, `run`, `status`, `dry-run`                          |
+| `clai.shell.gopass` | `list`, `show`, `password`, `insert`, `generate`, `find`, `rm`      |
 | `clai.shell.cli`    | `run`, `run!`, `check!`, `pwd`, `cd`, `out`, `echo-result!`          |
 | `clai.shell.browser`| `browse`, `browse!`, `command`                                       |
 | `clai.shell.help`   | `help`, `help!`, `help-text`                                         |

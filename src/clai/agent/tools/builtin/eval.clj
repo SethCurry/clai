@@ -2,14 +2,18 @@
   "Built-in `eval_clojure` tool, which evaluates Clojure code in the agent's
   own running runtime.
 
-  Code runs in the agent's REPL namespace, `clai.home.core` (see that
-  namespace), which is seeded with helpers for inspecting the live session:
+  Code runs in the namespace the call's session owns, `sessions.<session-id>`
+  (see `clai.session`), which is the namespace a user REPL in that session
+  sits in and which is seeded with helpers for inspecting the live session:
   the tools the agent can call, the session's stored history, the namespaces
-  and Vars of the running process, and the active plugins.
+  and Vars of the running process, and the active plugins. A call without a
+  session (one made from a plain REPL, for example) runs in
+  `clai.home.core` instead, which provides the same helpers.
 
   While a call is being evaluated, its session context is bound to
   [[*context*]] so that evaluated code can look at the live session."
   (:require [clai.agent.tools.builtin.common :as common]
+            [clai.session :as session]
             [clai.util :as util]
             [clojure.string :as str]
             [taoensso.telemere :as tel])
@@ -43,9 +47,13 @@
 ;; Evaluation environment
 ;; ---------------------------------------------------------------------------
 
-(def default-eval-namespace
-  "Namespace that `eval_clojure` code runs in when the tool call does not
-  specify one: the agent's own REPL, `clai.home.core`."
+(def fallback-namespace
+  "Namespace that `eval_clojure` code runs in when the call names neither a
+  `namespace` argument nor a session: the agent's helper namespace,
+  `clai.home.core`.
+
+  A call that runs in a session evaluates in the session's own namespace
+  instead, see [[session-namespace]]."
   "clai.home.core")
 
 (def ^:dynamic *context*
@@ -54,14 +62,14 @@
   `:cwd` and, in a live agent, `:session-id`, `:model`, `:tool-registry`, and
   `:postgres`.
 
-  The helpers in `clai.home.core` read it, so evaluated code can inspect the
-  session it is running in. It is nil outside a tool call, for example when
-  code is evaluated from a plain REPL."
+  The helpers seeded into the session's namespace read it, so evaluated code
+  can inspect the session it is running in. It is nil outside a tool call, for
+  example when code is evaluated from a plain REPL."
   nil)
 
-(defn- home-namespace
-  "Create the default namespace of `sym` with nothing but `clojure.core`
-  referred, for a runtime where `clai.home.core` cannot be loaded. Returns the
+(defn- empty-namespace
+  "Create the namespace named `sym` with nothing but `clojure.core` referred,
+  for a runtime where [[fallback-namespace]] cannot be loaded. Returns the
   namespace."
   [sym]
   (let [n (create-ns sym)]
@@ -69,14 +77,11 @@
       (refer 'clojure.core))
     n))
 
-(defn resolve-eval-namespace
+(defn load-namespace
   "Resolve `ns-name` (a string or symbol) to a loaded namespace, requiring it
-  if it is not loaded yet.
-
-  The default namespace is created empty rather than reported as missing, so
-  `eval_clojure` still runs in a runtime without the agent's home namespace.
-  Returns nil when any other namespace cannot be loaded."
-  {:malli/schema [:-> [:or :string :symbol] :any]}
+  if it is not loaded yet. Returns nil when it cannot be loaded, so the caller
+  can decide whether that is an error."
+  {:malli/schema [:-> [:or :string :symbol] [:maybe :any]]}
   [ns-name]
   (let [sym (symbol (str ns-name))]
     (or (find-ns sym)
@@ -89,34 +94,59 @@
                        :data  {:namespace (str sym)
                                :error     (util/error-message e)}}
                       "Could not load namespace for eval_clojure")
-            nil))
-        (when (= (str sym) default-eval-namespace)
-          (home-namespace sym)))))
+            nil)))))
+
+(defn session-namespace
+  "The namespace `ctx`'s session runs in, built on first use from `:session-id`
+  and `:cwd`, or nil when the call names no session.
+
+  It is the namespace the agent's code, the user's REPL, and the web REPL
+  panel all evaluate in, so a `def` made here is visible to all of them."
+  {:malli/schema [:-> [:map] [:maybe :any]]}
+  [ctx]
+  (when-let [id (:session-id ctx)]
+    (session/ensure! {:session {:sessionId (str id) :cwd (:cwd ctx)}})))
+
+(defn eval-namespace
+  "The namespace object to evaluate in, given the tool call's `args` and
+  `ctx`.
+
+  An explicit `namespace` argument names it and is required from the class
+  path when it is not loaded. Otherwise the call's session namespace is used
+  ([[session-namespace]]), and [[fallback-namespace]] when the call has no
+  session. Throws when an explicitly named namespace cannot be loaded."
+  {:malli/schema [:-> [:map] [:map] :any]}
+  [{:keys [namespace]} ctx]
+  (let [ns-name (str namespace)]
+    (if (str/blank? ns-name)
+      (or (session-namespace ctx)
+          (load-namespace fallback-namespace)
+          (empty-namespace fallback-namespace))
+      (or (load-namespace ns-name)
+          (throw (ex-info (str "No such namespace: " ns-name
+                               "; pass `namespace` as a loaded namespace such "
+                               "as \"clojure.string\"")
+                          {:namespace ns-name}))))))
 
 ;; ---------------------------------------------------------------------------
 ;; Evaluation
 ;; ---------------------------------------------------------------------------
 
 (defn- evaluate
-  "Evaluate `code` in namespace `ns-name`, capturing its printed output.
+  "Evaluate `code` in namespace object `target`, capturing its printed output.
 
   Returns `{:printed <string> :value <value>}` on success, or
   `{:printed <string> :error <throwable>}` when evaluation throws."
-  [code ns-name]
+  [code target]
   (if (str/blank? code)
     {:printed "" :value nil}
     (let [sw (StringWriter.)
           pw (PrintWriter. sw)]
       (try
-        (let [target (or (resolve-eval-namespace ns-name)
-                         (throw (ex-info (str "No such namespace: " ns-name
-                                              "; pass `namespace` as a loaded "
-                                              "namespace such as \"clojure.string\"")
-                                         {:namespace ns-name})))
-              value  (binding [*out* pw
-                               *err* pw
-                               *ns*  target]
-                       (eval (read-string code)))]
+        (let [value (binding [*out* pw
+                              *err* pw
+                              *ns*  target]
+                      (eval (read-string code)))]
           (.flush pw)
           {:printed (str sw) :value value})
         (catch Throwable e
@@ -173,27 +203,30 @@
 
 (defn eval-clojure-fn
   "Tool: evaluate a string of Clojure code in the agent's own Clojure
-  runtime and return the printed result. The code is evaluated inside the
-  namespace named by `namespace` (defaulting to `default-eval-namespace`), so
-  unqualified symbols resolve against that namespace's refers/imports. Both
-  printed stdout/stderr (`*out*`/`*err*`) and the evaluation value (via
+  runtime and return the printed result.
+
+  The code is evaluated in the namespace [[eval-namespace]] picks: an explicit
+  `namespace` argument, otherwise the namespace of the call's session --
+  `sessions.<session-id>`, the same namespace the user's REPL sits in -- so
+  unqualified symbols resolve against that namespace's refers and imports.
+  Both printed stdout/stderr (`*out*`/`*err*`) and the evaluation value (via
   `pr-str`) are captured, and the session context is bound to [[*context*]].
   Exceptions are reported, not rethrown."
   {:malli/schema [:-> [:map [:code {:optional true} [:maybe :string]]
                        [:namespace {:optional true} [:maybe :string]]]
                   [:maybe [:map]] :string]}
   [{:keys [code namespace]} ctx]
-  (let [ns-name (if (str/blank? (str namespace))
-                  default-eval-namespace
-                  (str namespace))]
-    (binding [*context* ctx]
-      (let [{:keys [printed value error]} (evaluate (str code) ns-name)
-            result (if error (error-text error) (value-text value))]
-        (truncate-result
-         (str (when-not (str/blank? printed)
-                (str printed (when-not (str/ends-with? printed "\n") "\n")))
-              "=> " result)
-         max-result-bytes)))))
+  (binding [*context* ctx]
+    (let [{:keys [printed value error]} (evaluate (str code)
+                                                  (eval-namespace
+                                                   {:namespace namespace}
+                                                   ctx))
+          result (if error (error-text error) (value-text value))]
+      (truncate-result
+       (str (when-not (str/blank? printed)
+              (str printed (when-not (str/ends-with? printed "\n") "\n")))
+            "=> " result)
+       max-result-bytes))))
 
 ;; ---------------------------------------------------------------------------
 ;; Tool definition
@@ -201,10 +234,11 @@
 
 ;; The `eval_clojure` description shown to the model. It doubles as the tool's
 ;; usage documentation: models reach for a tool they understand, so it says
-;; when to prefer evaluation over another tool round, what the default
-;; namespace already provides, which helpers report the live session, and that
-;; `def` is how a value survives to the next call and into the user's own
-;; REPL in the same namespace. Keep it in sync with `clai.home.core`.
+;; when to prefer evaluation over another tool round, which namespace the code
+;; runs in and what that namespace already provides, which helpers report the
+;; live session, and that `def` is how a value survives to the next call and
+;; into the user's own REPL in the same namespace. Keep it in sync with
+;; `clai.session` and `clai.home.core`.
 (def tool-description
   "Evaluate one Clojure expression in the same live JVM the agent runs in,
   and get back what it printed plus `=> <pr-str value>`. State persists
@@ -245,13 +279,14 @@
   - Only real state that must outlive the process belongs in a file instead;
     scratch values are fine as Vars.
 
-  What the default namespace gives you:
-  - Code runs in `clai.home.core` unless `namespace` says otherwise. It is
-    seeded for exploration: aliases eval, registry, sessions, clj, plugins,
-    json, shell, io, str and refers pprint, doc, source, dir, apropos,
-    find-doc, plus the helpers (help), (tools), (tool id), (context),
-    (session), (history), (vars ns), (var-detail ns var), (active-plugins).
-    Call (help) for a cheat sheet.
+  What the namespace gives you:
+  - Code runs in this session's namespace, `sessions.<session-id>`, unless
+    `namespace` says otherwise. That is the namespace the user's REPL sits in
+    for this session, seeded for exploration: aliases eval, registry,
+    sessions, clj, plugins, json, shell, io, str and refers pprint, doc,
+    source, dir, apropos, find-doc, plus the helpers (help), (tools),
+    (tool id), (context), (session), (history), (vars ns),
+    (var-detail ns var), (active-plugins). Call (help) for a cheat sheet.
   - (context) returns the live session: its :cwd is where relative paths and
     shell commands should point, and :session-id identifies this session.
     Code runs in the JVM's own directory ((System/getProperty \"user.dir\")),
@@ -283,10 +318,11 @@
       "namespace"
       {"type" "string"
        "description" (str "Namespace to evaluate the code in. Defaults to "
-                          default-eval-namespace ", the agent's REPL, "
-                          "preloaded with session-inspection helpers. A "
-                          "namespace that is not loaded yet is required "
-                          "from the classpath.")}}
+                          "this session's namespace, sessions.<session-id>, "
+                          "the namespace the user's REPL sits in for this "
+                          "session, preloaded with session-inspection "
+                          "helpers. A namespace that is not loaded yet is "
+                          "required from the classpath.")}}
      :required ["code"]}}})
 
 (defn tools

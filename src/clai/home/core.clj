@@ -1,5 +1,12 @@
 (ns clai.home.core
-  "The agent's REPL: the namespace `eval_clojure` code runs in by default.
+  "The agent's helper namespace, and the namespace it works in when it has no
+  session.
+
+  A session's code runs in the session's own namespace, `sessions.<id>` (see
+  `clai.session`), which is seeded from the public Vars and aliases of this
+  namespace -- so the helpers below are what an agent finds wherever it
+  evaluates. `eval_clojure` falls back to this namespace itself for a call
+  that runs outside a session, such as one made from a plain REPL.
 
   It is an ordinary Clojure namespace with a few conveniences preloaded, so
   the first thing an agent evaluates has somewhere useful to stand:
@@ -17,9 +24,10 @@
 
   Everything defined here, and everything evaluated here, persists for the
   life of the process: a Var defined by one `eval_clojure` call is still there
-  in the next one. The user's REPL shares this namespace, so a Var defined
-  here is theirs to inspect too -- which is why the agent is encouraged to
-  `def` values worth keeping rather than leaving them in a `let`.
+  in the next one. A session namespace behaves the same way, and the user's
+  REPL in that session shares it, so a Var defined there is theirs to inspect
+  too -- which is why the agent is encouraged to `def` values worth keeping
+  rather than leaving them in a `let`.
 
   ## Example
 
@@ -231,20 +239,25 @@
                      (help-row form description))
                    rows)))
 
-(def help-header
-  "The opening lines of [[cheat-sheet]]."
-  ["clai.home.core -- the agent's REPL. Everything here persists for the life"
+(defn- help-header
+  "The opening lines of [[cheat-sheet]], naming `ns-name`: the namespace they
+  are printed from, which is a session namespace when the agent runs in a
+  session and `clai.home.core` when it does not."
+  [ns-name]
+  [(str ns-name " -- the agent's REPL. Everything here persists for the life")
    "of the process, and the user has a REPL in this same namespace, so a Var"
    "you def is theirs too. One form is read per eval_clojure call, so wrap"
    "several in (do ...)."])
 
-(def cheat-sheet
-  "The text [[help]] prints: what this namespace offers an agent, with the
-  one-line form to try for each entry. Sections are separated by a blank
+(defn cheat-sheet
+  "The text [[help]] prints: what namespace `ns-name` offers an agent, with
+  the one-line form to try for each entry. Sections are separated by a blank
   line."
+  {:malli/schema [:-> :string :string]}
+  [ns-name]
   (str/join
    "\n"
-   (concat help-header
+   (concat (help-header ns-name)
            [""]
            (->> help-sections
                 (map section-text)
@@ -253,8 +266,8 @@
            help-footer)))
 
 (defn help
-  "Print [[cheat-sheet]]: what this namespace offers and the form to try for
-  each entry. Returns nil."
+  "Print what this namespace offers an agent and the form to try for each
+  entry, as [[cheat-sheet]] describes. Returns nil."
   {:malli/schema [:-> nil?]}
   []
-  (println cheat-sheet))
+  (println (cheat-sheet (str (ns-name *ns*)))))

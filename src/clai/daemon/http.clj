@@ -47,7 +47,7 @@
             [clai.events.schema :as events]
             [clai.log]
             [clai.plugins :as plugins]
-            [clai.repl :as repl]
+            [clai.session :as session]
             [clai.util :as util]
             [clojure.java.io :as io]
             [clojure.string :as str]
@@ -200,10 +200,10 @@
   side effect, so the web REPL can evaluate in the namespace attached to the
   session."
   [agent session-id]
-  (when-let [session (agent/load-session! agent {:sessionId (str session-id)})]
-    (repl/namespace-builder {:session (select-keys session [:sessionId :cwd])})
-    (assoc (session-summary session)
-           :updates (ollama-prompt/history->updates (:history session)))))
+  (when-let [loaded (agent/load-session! agent {:sessionId (str session-id)})]
+    (session/build! {:session (:sessionId loaded) :cwd (:cwd loaded)})
+    (assoc (session-summary loaded)
+           :updates (ollama-prompt/history->updates (:history loaded)))))
 
 (defn- list-sessions
   "List sessions for the UI."

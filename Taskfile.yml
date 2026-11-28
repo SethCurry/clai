@@ -15,12 +15,14 @@ tasks:
         cmds:
             - lein uberjar
     plugin:build:
-        desc: Build the example today's-date plugin jar
+        desc: Build the bundled plugin jars
         sources:
             - "src/clai_plugin_todays_date/**/*.clj"
+            - "src/clai_plugin_proxmox/**/*.clj"
             - project.clj
         generates:
-            - "target/plugin/clai-plugin-todays-date.jar"
+            - "target/plugin/todays-date/clai-plugin-todays-date.jar"
+            - "target/plugin/proxmox/clai-plugin-proxmox.jar"
         cmds:
             - lein plugin-jar
     run:

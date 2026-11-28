@@ -52,9 +52,33 @@ shaded into the plugin jar. The loader adds the jar itself to the class path,
 not other jars nested inside it.
 
 This repository includes a complete example in
-`src/clai_plugin_todays_date/plugin.clj`. Build its standalone jar with
-`lein plugin-jar` (or `task plugin:build`) and install it with entry namespace
-`clai-plugin-todays-date.plugin`.
+`src/clai_plugin_todays_date/plugin.clj`. `lein plugin-jar` (or
+`task plugin:build`) builds it into `target/plugin/todays-date/clai-plugin-todays-date.jar`;
+install it with entry namespace `clai-plugin-todays-date.plugin`.
+
+A second bundled plugin, `src/clai_plugin_proxmox/`, injects shims for a
+Proxmox VE server: its `:namespace-builder` hook aliases `clai-plugin-proxmox.pve`
+as `pve` in each session namespace and interns the plugin's server
+configuration, and its `:system-prompt` hook tells the model that the shims
+exist. Proxmox exposes its whole REST API through the `pvesh` CLI on every
+node, so the plugin needs nothing but SSH access:
+
+```clojure
+(plugins-store/create-plugin
+ client
+ {:name           "proxmox"
+  :jarPath        "/absolute/path/to/clai/target/plugin/proxmox/clai-plugin-proxmox.jar"
+  :entryNamespace "clai-plugin-proxmox.plugin"
+  :config         {:host "pve.example.com" :user "root"}})
+```
+
+```clojure
+(pve/nodes)                               ; the cluster's nodes
+(pve/guests)                              ; every VM and container
+(pve/guest-status "pve" 101 {:kind :ct})  ; one container
+(pve/start-guest "pve" 100)               ;=> "UPID:pve:..."
+(pve/wait-for-task "UPID:pve:...")        ;=> {:status "stopped", :exitstatus "OK"}
+```
 
 ## Hooks
 

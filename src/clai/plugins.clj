@@ -26,9 +26,9 @@
   collection disables plugins for that invocation. Agent configurations use
   this to choose the active plugins for their sessions.
 
-    :namespace-builder  Middleware around `clai.repl/namespace-builder`.
+    :namespace-builder  Middleware around `clai.session/build!`.
                         `(fn [ctx next] ...)`, where `ctx` has `:opts` (the
-                        namespace-builder options) and `:plugin`. Call
+                        `clai.session/BuildOpts` map) and `:plugin`. Call
                         `(next ctx)` to continue with the next plugin and
                         ultimately the default builder. Returns a namespace.
     :system-prompt      Middleware around system-prompt assembly.
@@ -293,9 +293,8 @@
 
 (defn build-namespace
   "Run the `:namespace-builder` hooks around `base` and return the resulting
-  namespace. `opts` is the map normally passed to
-  `clai.repl/namespace-builder`; its `:plugins` key selects the active
-  plugins."
+  namespace. `opts` is the `clai.session/BuildOpts` map normally passed to
+  `clai.session/build!`; its `:plugins` key selects the active plugins."
   {:malli/schema [:-> :map [:fn fn?] [:fn #(instance? clojure.lang.Namespace %)]]}
   [opts base]
   ((compose-middleware :namespace-builder (:plugins opts)

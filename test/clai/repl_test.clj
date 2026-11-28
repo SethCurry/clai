@@ -8,6 +8,7 @@
             [clai.agent.providers.ollama.prompt :as ollama-prompt]
             [clai.events.schema :as events]
             [clai.repl :as repl]
+            [clai.session :as session]
             [clai.shell.cli :as cli]
             [clai.test-support :refer [instrument quiet-logs]]
             [clojure.java.io :as io]
@@ -152,15 +153,10 @@
 ;; session namespaces
 ;; ---------------------------------------------------------------------------
 
-(deftest session-ns-names-the-session-namespace
-  (is (= 'sessions.123 (repl/session-ns "123")))
-  (is (= 'sessions.abc-def (repl/session-ns {:sessionId "abc-def"})))
-  (is (= 'sessions.a_b (repl/session-ns "a/b"))))
-
 (deftest new!-enters-the-session-namespace
   (binding [*ns* (the-ns 'user)]
     (let [session (repl/new! {:cwd "/tmp"})
-          ns-sym  (repl/session-ns session)
+          ns-sym  (session/ns-symbol session)
           ns      (find-ns ns-sym)]
       (is (= 'sessions.stub-session ns-sym))
       (is (identical? ns *ns*))
@@ -168,78 +164,16 @@
       (is (= session (var-get (get (ns-map ns) 'current-session))))
       (is (= "stub-session" (repl/current-session-id))))))
 
-(deftest new!-builds-the-session-namespace-through-namespace-builder
-  (let [built (promise)
-        build repl/namespace-builder]
-    (with-redefs [repl/namespace-builder
+(deftest new!-builds-the-session-namespace
+  (let [built  (promise)
+        build! session/build!]
+    (with-redefs [session/build!
                   (fn [opts]
                     (deliver built opts)
-                    (build opts))]
+                    (build! opts))]
       (let [session (repl/new! {:cwd "/tmp"})]
-        (is (= {:session session :cwd "/tmp"} @built))
+        (is (= {:session session} @built))
         (is (= "sessions.stub-session" (str (ns-name *ns*))))))))
-
-(deftest namespace-builder-accepts-options
-  (let [ns-sym  'sessions.clai-repl-test-builder
-        session {:sessionId "builder-test" :cwd "/tmp"}]
-    (remove-ns ns-sym)
-    (try
-      (let [ns (repl/namespace-builder {:session   session
-                                        :namespace ns-sym
-                                        :cwd       "/"})]
-        (is (= ns-sym (ns-name ns)))
-        (is (= (assoc session :cwd "/")
-               (var-get (get (ns-interns ns) 'current-session))))
-        (is (= "/" (var-get (get (ns-interns ns) '*cwd*)))))
-      (finally
-        (remove-ns ns-sym)))))
-
-(deftest namespace-builder-can-seed-from-another-namespace
-  (let [ns-sym     'sessions.clai-repl-test-seeded
-        source-sym 'clai.repl-test-seed-source]
-    (remove-ns ns-sym)
-    (try
-      (let [source-var (intern (create-ns source-sym) 'seeded-value 42)
-            ns         (repl/namespace-builder
-                        {:session   {:sessionId "seeded"}
-                         :namespace ns-sym
-                         :seed-from source-sym})]
-        (is (identical? source-var (get (ns-map ns) 'seeded-value))))
-      (finally
-        (remove-ns ns-sym)
-        (remove-ns source-sym)))))
-
-(deftest session-namespaces-are-seeded-from-user
-  (let [user-ns    (the-ns 'user)
-        session-id "seed-session-ns-from-user"
-        ns-sym     (repl/session-ns session-id)
-        tmp-alias  'clai-repl-test-tmp-alias
-        tmp-var    (intern user-ns 'clai-repl-test-tmp-var 42)]
-    ;; Make sure this session namespace is created fresh, even when the tests
-    ;; run more than once in the same JVM.
-    (remove-ns ns-sym)
-    (binding [*ns* user-ns]
-      (alias tmp-alias 'clojure.string))
-    (try
-      (binding [*ns* user-ns]
-        (let [session    (repl/resume! session-id)
-              session-ns (find-ns ns-sym)]
-          (is (= session-id (repl/current-session-id)))
-          (is (identical? session-ns *ns*))
-
-          ;; The aliases and Vars of `user` are inserted into the session ns.
-          (is (= 'clojure.string
-                 (some-> (get (ns-aliases session-ns) tmp-alias) ns-name)))
-          (is (identical? tmp-var
-                          (get (ns-map session-ns) 'clai-repl-test-tmp-var)))
-
-          ;; And its own current-session points at this session.
-          (is (= session
-                 (var-get (get (ns-map session-ns) 'current-session))))))
-      (finally
-        (remove-ns ns-sym)
-        (ns-unalias user-ns tmp-alias)
-        (ns-unmap user-ns 'clai-repl-test-tmp-var)))))
 
 (deftest namespaces-keep-their-own-current-session
   (binding [*ns* (the-ns 'user)]
@@ -249,7 +183,7 @@
     (is (= "stub-session" (repl/current-session-id)))
     ;; Returning to an earlier session's namespace selects its session again,
     ;; even though the global current-session now points at the new one.
-    (binding [*ns* (the-ns (repl/session-ns "older"))]
+    (binding [*ns* (the-ns (session/ns-symbol "older"))]
       (is (= "older" (repl/current-session-id))))
     (is (= "stub-session" (repl/current-session-id)))))
 
@@ -257,8 +191,8 @@
   (binding [*ns* (the-ns 'user)]
     (repl/resume! {:sessionId "older" :cwd "/tmp"})
     (repl/new! {:cwd "/"})
-    (let [older  (find-ns (repl/session-ns "older"))
-          newer  (find-ns (repl/session-ns "stub-session"))
+    (let [older  (find-ns (session/ns-symbol "older"))
+          newer  (find-ns (session/ns-symbol "stub-session"))
           cwd-of (fn [ns] (get (ns-interns ns) '*cwd*))]
       (is (= "/tmp" (var-get (cwd-of older))))
       (is (= "/" (var-get (cwd-of newer))))

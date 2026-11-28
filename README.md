@@ -484,8 +484,11 @@ logged and ignored, so a broken plugin does not take a session down. The
 repository includes a complete example (`src/clai_plugin_todays_date/`) that
 prepends today's date to the system prompt. Build it with `lein plugin-jar`
 (or `task plugin:build`) and install it with entry namespace
-`clai-plugin-todays-date.plugin`; `[:plugins]` in `clai.edn` or the agent
-configuration decides which plugins a session runs.
+`clai-plugin-todays-date.plugin`. A second bundled plugin,
+`src/clai_plugin_proxmox/`, injects `pvesh`-over-SSH shims for a Proxmox VE
+server into session namespaces, so an agent can list nodes and guests, start
+and stop them, and snapshot them from the REPL. `[:plugins]` in `clai.edn` or
+the agent configuration decides which plugins a session runs.
 
 Full contract, hook table and examples: [`doc/plugins.md`](doc/plugins.md).
 
