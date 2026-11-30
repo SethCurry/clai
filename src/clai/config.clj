@@ -90,7 +90,6 @@
             [clai.agent.tools.registry :as tools-registry]
             [clai.agent.tools.schema :as tools-schema]
             [clai.daemon.postgres :as postgres]
-            [clai.log]
             [clai.util :as util]
             [clojure.java.io :as io]
             [clojure.string :as str]

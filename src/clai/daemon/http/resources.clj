@@ -5,8 +5,11 @@
   The handlers in `clai.daemon.http.handlers` and the socket messages in
   `clai.daemon.http.websocket` both answer with these shapes, so the browser
   sees the same session summary and file listing whichever transport asked."
-  (:require [clai.agent.core :as agent]
+  (:require [clai.agent.configs :as configs]
+            [clai.agent.core :as agent]
+            [clai.agent.plugins :as plugins]
             [clai.agent.providers.ollama.prompt :as ollama-prompt]
+            [clai.agent.sessions :as sessions]
             [clai.daemon.files :as files]
             [clai.daemon.http.request :as request]
             [clai.session :as session]))
@@ -30,7 +33,7 @@
   session."
   {:malli/schema [:-> :map [:or :string :int] [:maybe :map]]}
   [agent session-id]
-  (when-let [loaded (agent/load-session! agent {:sessionId (str session-id)})]
+  (when-let [loaded (sessions/load-session! agent {:sessionId (str session-id)})]
     (session/build! {:session {:sessionId (str (:sessionId loaded))
                               :cwd       (:cwd loaded)}})
     (assoc (session-summary loaded)
@@ -40,19 +43,19 @@
   "List sessions for the UI."
   {:malli/schema [:-> :map [:sequential :map]]}
   [agent]
-  (:sessions (agent/list-sessions! agent {})))
+  (:sessions (sessions/list-sessions! agent {})))
 
 (defn list-agent-configs
   "List the stored agent configurations for the UI."
   {:malli/schema [:-> :map [:sequential :map]]}
   [agent]
-  (:configs (agent/list-agent-configs! agent {})))
+  (:configs (configs/list-agent-configs! agent {})))
 
 (defn list-plugins
   "List the installed plugins for the UI's plugin picker."
   {:malli/schema [:-> :map [:sequential :map]]}
   [agent]
-  (:plugins (agent/list-plugins! agent {})))
+  (:plugins (plugins/list-plugins! agent {})))
 
 (defn list-tools
   "List the tools a session can enable, for the UI's tool picker."

@@ -5,7 +5,7 @@
   OpenAI-compatible endpoint, `POST /api/v1/chat/completions`. This client
   speaks that protocol and normalizes the replies into the same
   assistant-message shape `clai.agent.providers.ollama` produces -- see
-  `clai.agent.providers.messages` -- so `clai.agent.core` can run a session on
+  `clai.agent.providers.messages` -- so `clai.agent.chat` can run a session on
   either provider without caring which one answered.
 
   An API key is required for every request. It comes from the `:api-key`
@@ -33,7 +33,6 @@
             [clai.agent.providers.protocol :as protocol]
             [clai.agent.tools.invoke :as invoke]
             [clai.events.schema :as events]
-            [clai.log]
             [clai.util :as util]
             [cheshire.core :as json]
             [clojure.string :as str]

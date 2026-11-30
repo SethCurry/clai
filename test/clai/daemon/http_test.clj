@@ -4,7 +4,13 @@
   The agent is replaced with an atom-backed stub so these tests do not need
   PostgreSQL or Ollama."
   (:require [cheshire.core :as json]
+            [clai.agent.configs :as configs]
             [clai.agent.core :as agent]
+            [clai.agent.git :as git]
+            [clai.agent.notes :as notes]
+            [clai.agent.plugins :as plugins]
+            [clai.agent.sessions :as sessions]
+            [clai.agent.stats :as stats]
             [clai.daemon.http :as http]
             [clai.daemon.http.response :as response]
             [clai.daemon.http.routing :as routing]
@@ -38,34 +44,34 @@
 (defn- with-fake-agent
   "Run `f` with the agent operations replaced by an atom-backed store."
   [store f]
-  (with-redefs [agent/new-session!
+  (with-redefs [sessions/new-session!
                 (fn [_ {:keys [cwd configId]}]
                   (let [session (new-session store cwd configId)]
                     (cond-> {:sessionId (:sessionId session)}
                       configId (assoc :configId configId))))
 
-                agent/load-session!
+                sessions/load-session!
                 (fn [_ {:keys [sessionId]}]
                   (get @store (str sessionId)))
 
-                agent/list-sessions!
+                sessions/list-sessions!
                 (fn [_ _]
                   {:sessions (mapv #(select-keys % [:sessionId :cwd :configId])
                                    (vals @store))})
 
-                agent/session-cwd!
+                sessions/session-cwd!
                 (fn [_ {:keys [sessionId]}]
                   (get-in @store [(str sessionId) :cwd]))
 
-                agent/list-plugins!
+                plugins/list-plugins!
                 (fn [_ _] {:plugins []})
 
-                agent/delete-session!
+                sessions/delete-session!
                 (fn [_ {:keys [sessionId]}]
                   (swap! store dissoc (str sessionId))
                   {})
 
-                agent/rename-session!
+                sessions/rename-session!
                 (fn [_ {:keys [sessionId title]}]
                   (when-let [session (get @store (str sessionId))]
                     (let [title   (when-not (str/blank? (str title))
@@ -197,7 +203,7 @@
   (let [store (atom {})]
     (with-fake-agent store
       (fn []
-        (with-redefs [agent/list-sessions!
+        (with-redefs [sessions/list-sessions!
                       (fn [_ _] (throw (ex-info "database down" {})))]
           (let [handler (http/handler (state store))
                 response (handler (request :get "/api/health"))
@@ -279,9 +285,9 @@
                  {:configId "2" :name "careful"}]]
     (with-fake-agent (atom {})
       (fn []
-        (with-redefs [agent/list-agent-configs!
+        (with-redefs [configs/list-agent-configs!
                       (fn [_ _] {:configs configs})
-                      agent/load-agent-config!
+                      configs/load-agent-config!
                       (fn [_ {:keys [configId name]}]
                         (cond
                           configId (first (filter #(= configId (:configId %))
@@ -305,7 +311,7 @@
                  {:pluginId "2" :name "audit" :enabled false}]]
     (with-fake-agent store
       (fn []
-        (with-redefs [agent/list-plugins! (fn [_ _] {:plugins plugins})]
+        (with-redefs [plugins/list-plugins! (fn [_ _] {:plugins plugins})]
           (let [handler (http/handler (state store))]
             (is (= {:plugins plugins}
                    (response-body (handler (request :get "/api/plugins"))))))
@@ -360,14 +366,14 @@
                                                    :config (or (:config plugin) {})))]
                           (swap! installed assoc plugin-id saved)
                           saved))]
-        (with-redefs [agent/list-plugins!
+        (with-redefs [plugins/list-plugins!
                       (fn [_ _] {:plugins (vec (vals @installed))})
 
-                      agent/load-plugin!
+                      plugins/load-plugin!
                       (fn [_ {:keys [pluginId]}]
                         (get @installed (str pluginId)))
 
-                      agent/create-plugin!
+                      plugins/create-plugin!
                       (fn [_ plugin]
                         (if (str/blank? (str (:name plugin)))
                           (throw (ex-info "Invalid plugin configuration" {}))
@@ -375,13 +381,13 @@
                             (swap! reloads inc)
                             (save "2" plugin))))
 
-                      agent/update-plugin!
+                      plugins/update-plugin!
                       (fn [_ {:keys [pluginId] :as plugin}]
                         (when (contains? @installed (str pluginId))
                           (swap! reloads inc)
                           (save (str pluginId) (dissoc plugin :pluginId))))
 
-                      agent/delete-plugin!
+                      plugins/delete-plugin!
                       (fn [_ {:keys [pluginId]}]
                         (when (contains? @installed (str pluginId))
                           (swap! reloads inc)
@@ -458,16 +464,16 @@
 (deftest agent-configurations-can-be-created-updated-and-deleted
   (with-fake-agent (atom {})
     (fn []
-      (with-redefs [agent/create-agent-config!
+      (with-redefs [configs/create-agent-config!
                     (fn [_ config]
                       (assoc config :configId "10"))
 
-                    agent/update-agent-config!
+                    configs/update-agent-config!
                     (fn [_ {:keys [configId] :as config}]
                       (when (= "10" configId)
                         (assoc config :configId configId)))
 
-                    agent/delete-agent-config!
+                    configs/delete-agent-config!
                     (fn [_ {:keys [configId]}]
                       (= "10" configId))]
         (let [handler (http/handler (state (atom {})))
@@ -499,20 +505,20 @@
       (let [repos (atom {"1" {:repoId "1"
                                :name   "clai"
                                :url    "https://example.com/clai.git"}})]
-        (with-redefs [agent/list-git-repos!
+        (with-redefs [git/list-git-repos!
                       (fn [_ _] {:repos (vec (vals @repos))})
 
-                      agent/load-git-repo!
+                      git/load-git-repo!
                       (fn [_ {:keys [repoId]}]
                         (get @repos (str repoId)))
 
-                      agent/create-git-repo!
+                      git/create-git-repo!
                       (fn [_ repo]
                         (let [saved (assoc repo :repoId "2")]
                           (swap! repos assoc "2" saved)
                           saved))
 
-                      agent/update-git-repo!
+                      git/update-git-repo!
                       (fn [_ {:keys [repoId] :as repo}]
                         (when (contains? @repos (str repoId))
                           (let [saved (assoc (dissoc repo :repoId)
@@ -520,7 +526,7 @@
                             (swap! repos assoc (str repoId) saved)
                             saved)))
 
-                      agent/delete-git-repo!
+                      git/delete-git-repo!
                       (fn [_ {:keys [repoId]}]
                         (boolean
                          (when (contains? @repos (str repoId))
@@ -574,17 +580,17 @@
                                    :repoUrl    "https://example.com/clai.git"
                                    :branch     "main"
                                    :directory  "/tmp/clai"}})]
-        (with-redefs [agent/list-git-worktrees!
+        (with-redefs [git/list-git-worktrees!
                       (fn [_ {:keys [repoId]}]
                         {:worktrees (cond->> (vals @worktrees)
                                       (not (str/blank? (str repoId)))
                                       (filter #(= (str repoId) (:repoId %))))})
 
-                      agent/load-git-worktree!
+                      git/load-git-worktree!
                       (fn [_ {:keys [worktreeId]}]
                         (get @worktrees (str worktreeId)))
 
-                      agent/create-git-worktree!
+                      git/create-git-worktree!
                       (fn [_ worktree]
                         (let [saved (assoc worktree
                                            :worktreeId "4"
@@ -593,7 +599,7 @@
                           (swap! worktrees assoc "4" saved)
                           saved))
 
-                      agent/update-git-worktree!
+                      git/update-git-worktree!
                       (fn [_ {:keys [worktreeId] :as worktree}]
                         (when (contains? @worktrees (str worktreeId))
                           (let [saved (assoc (dissoc worktree :worktreeId)
@@ -603,7 +609,7 @@
                             (swap! worktrees assoc (str worktreeId) saved)
                             saved)))
 
-                      agent/delete-git-worktree!
+                      git/delete-git-worktree!
                       (fn [_ {:keys [worktreeId]}]
                         (boolean
                          (when (contains? @worktrees (str worktreeId))
@@ -852,7 +858,7 @@
                  (first @sent)))
 
           (reset! sent [])
-          (with-redefs [agent/list-agent-configs!
+          (with-redefs [configs/list-agent-configs!
                         (fn [_ _] {:configs [{:configId "3" :name "fast"}]})]
             (websocket/handle-message! daemon-state conn
                                   "{\"type\":\"list_agent_configs\",\"requestId\":\"r-config\"}")
@@ -1096,16 +1102,16 @@
                                  :links     []
                                  :backlinks []}})
             searches (atom [])]
-        (with-redefs [agent/list-notes!
+        (with-redefs [notes/list-notes!
                       (fn [_ _]
                         {:notes (mapv #(dissoc % :links :backlinks)
                                       (vals @notes))})
 
-                      agent/load-note!
+                      notes/load-note!
                       (fn [_ {:keys [noteId]}]
                         (get @notes (str noteId)))
 
-                      agent/create-note!
+                      notes/create-note!
                       (fn [_ note]
                         (if (str/blank? (str (:title note)))
                           (throw (ex-info "Invalid note value" {}))
@@ -1116,7 +1122,7 @@
                             (swap! notes assoc "2" saved)
                             saved)))
 
-                      agent/update-note!
+                      notes/update-note!
                       (fn [_ {:keys [noteId] :as note}]
                         (when (contains? @notes (str noteId))
                           (let [saved (assoc (dissoc note :noteId)
@@ -1126,14 +1132,14 @@
                             (swap! notes assoc (str noteId) saved)
                             saved)))
 
-                      agent/delete-note!
+                      notes/delete-note!
                       (fn [_ {:keys [noteId]}]
                         (boolean
                          (when (contains? @notes (str noteId))
                            (swap! notes dissoc (str noteId))
                            true)))
 
-                      agent/search-notes!
+                      notes/search-notes!
                       (fn [_ opts]
                         (swap! searches conj opts)
                         {:notes (mapv #(dissoc % :links :backlinks)
@@ -1201,7 +1207,7 @@
                           {:sessionId "2" :toolCallCount 2}]}]
     (with-fake-agent (atom {})
       (fn []
-        (with-redefs [agent/usage-stats! (fn [_ _] stats)]
+        (with-redefs [stats/usage-stats! (fn [_ _] stats)]
           (let [handler (http/handler (state (atom {})))]
             (testing "the overview carries the totals and averages"
               (let [response (handler (request :get "/api/stats/overview"))]

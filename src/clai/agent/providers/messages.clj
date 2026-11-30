@@ -11,7 +11,7 @@
                      :function {:name \"read_file\"
                                 :arguments {:path \"README.md\"}}}]}
 
-  That is Ollama's own wire shape, and it is what `clai.agent.core` records in
+  That is Ollama's own wire shape, and it is what `clai.agent.chat` records in
   session history and what `clai.agent.tools.invoke` understands. OpenRouter's
   OpenAI-style `tool_calls` (JSON-string arguments, `:type \"function\"`) are
   converted into it by `clai.agent.providers.openrouter/assistant-message`, so

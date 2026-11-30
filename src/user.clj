@@ -1,9 +1,9 @@
 (ns user
   "REPL helpers for driving the clai agent in-process.
 
-  `clai.log` normally sends Telemere signals to stderr. From this REPL they go
+  Telemere normally sends `clai`'s signals to stderr. From this REPL they go
   to a file instead, so log output doesn't interleave with the conversation."
-  (:require [clai.log]
+  (:require [clai.util]
             [taoensso.telemere :as tel]))
 
 (def log-file

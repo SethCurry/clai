@@ -1,7 +1,6 @@
 (ns clai.agent.providers.ollama.schemas
   "Malli schemas and request validation for the Ollama client."
   (:require [clai.events.schema :as events]
-            [clai.log]
             [clai.util :as util])
   (:import [java.io InputStream]
            [java.net URL]))

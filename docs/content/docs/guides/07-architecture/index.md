@@ -15,7 +15,9 @@ toc: true
 clai (one JVM)
 ├── clai.daemon.http ── the React UI (/ws, /api) and the JSON API
 │   └── nREPL bridge ── the REPL panel and `clai shell` evaluate through it
-├── clai.agent.core ── the chat loop, sessions, tool calls
+├── clai.agent.core ── the agent map, its tools, prompt execution
+│   ├── chat ── the chat loop: provider turns, tool calls
+│   ├── sessions / titles / configs / plugins / git / notes / stats ── operations
 │   ├── providers ── Ollama, OpenRouter
 │   ├── tools/builtin ── files, shell, notes, lsp, sub-agents
 │   │   └── eval_clojure ── evaluates in this same JVM
@@ -109,9 +111,9 @@ and `eval_clojure` exposes that context to evaluated code. See
 
 ## Contracts at runtime
 
-Every schema'd function carries a `:malli/schema`, and requiring
-`clai.instrument` instruments all of them, so argument and return contracts
-are enforced while the system runs. In a system where the agent rewrites live
+Every schema'd function carries a `:malli/schema`, and the test suite's
+`instrument` fixture instruments all of them, so argument and return contracts
+are enforced while the tests run. In a system where the agent rewrites live
 code, runtime contracts are the safety net a compiler would otherwise be.
 The test suite loads instrumentation, so schema drift fails a test rather than
 a user.
@@ -146,12 +148,13 @@ conversation.
 
 ## Reading the code
 
-Four files carry most of the ideas:
+A few files carry most of the ideas:
 
 | File                                       | Role                                                             |
 | ------------------------------------------ | ---------------------------------------------------------------- |
 | `src/clai/repl.clj`                        | Driving a session from the REPL.                                 |
-| `src/clai/agent/core.clj`                  | The agent loop and everything the daemon calls.                  |
+| `src/clai/agent/core.clj`                  | The agent: configuration, tool registries, prompt execution.     |
+| `src/clai/agent/chat.clj`                  | The chat loop: provider turns, tool rounds, streamed updates.     |
 | `src/clai/agent/tools/registry.clj`        | Tools as values and per-agent registries.                        |
 | `src/clai/agent/providers/protocol.clj`    | The provider seam.                                               |
 

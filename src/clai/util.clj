@@ -1,15 +1,23 @@
 (ns clai.util
   "Small shared helpers used across `clai` namespaces.
 
-  This namespace deliberately depends only on `clai.log` (for stderr logging),
-  malli (for schema validation), and the standard library, so any other `clai`
-  namespace can use it without pulling in the agent, provider, or tool
-  layers."
-  (:require [clai.log]
-            [clojure.edn :as edn]
+  This namespace deliberately depends only on malli, Telemere, and the
+  standard library, so any other `clai` namespace can use it without pulling
+  in the agent, provider, or tool layers.
+
+  Requiring it configures Telemere's minimum level from `CLAI_LOG_LEVEL`
+  (default `:debug`), and it is also the home of the runtime Malli
+  instrumentation: `:malli/schema` metadata on a Var is only documentation
+  until [[collect-schemas!]] registers the schema and [[instrument!]]
+  instruments the Var, after which the function validates its arguments and
+  return values when called. Test namespaces are skipped, so the test suite's
+  helpers are never instrumented."
+  (:require [clojure.edn :as edn]
             [clojure.java.io :as io]
+            [clojure.string :as str]
             [malli.core :as m]
             [malli.error :as me]
+            [malli.instrument :as mi]
             [taoensso.telemere :as tel])
   (:import [java.io ByteArrayOutputStream File InputStream PushbackReader]
            [java.net URL]
@@ -41,6 +49,103 @@
                            merge
                            (select-keys (meta (var ~sym))
                                         [:doc :arglists :malli/schema])))))))
+
+;; ---------------------------------------------------------------------------
+;; Logging
+;; ---------------------------------------------------------------------------
+
+(defn- env-log-level
+  "Return `CLAI_LOG_LEVEL` as a keyword, or `:debug` when unset or blank. The
+  value is not validated here; [[init-logging!]] ignores levels Telemere
+  rejects."
+  {:malli/schema [:-> :keyword]}
+  []
+  (or (some-> (System/getenv "CLAI_LOG_LEVEL")
+              (str/trim)
+              (not-empty)
+              (str/lower-case)
+              (keyword))
+      :debug))
+
+(defn init-logging!
+  "Set the Telemere minimum level from `CLAI_LOG_LEVEL`, defaulting to `:debug`
+  when it is unset. Idempotent; runs automatically when this namespace loads."
+  {:malli/schema [:-> :nil]}
+  []
+  (let [level (env-log-level)]
+    (try
+      (tel/set-min-level! level)
+      (catch Throwable e
+        (tel/log! {:level :warn
+                   :id    ::invalid-log-level
+                   :data  {:value (str level)
+                           :error (or (ex-message e) (str (class e)))}}
+                  "Ignoring invalid CLAI_LOG_LEVEL"))))
+  nil)
+
+(defonce ^:private _init
+  ;; Run once per process; reloading this namespace keeps the current minimum
+  ;; level and installed handlers untouched.
+  (init-logging!))
+
+;; ---------------------------------------------------------------------------
+;; Malli instrumentation
+;; ---------------------------------------------------------------------------
+
+(defn- test-namespace?
+  "True when `ns-name` is one of the project's test namespaces, which
+  [[collect-schemas!]] skips so test helpers are never instrumented."
+  [ns-name]
+  (let [n (str ns-name)]
+    (or (= n "clai.test-support")
+        (str/ends-with? n "-test"))))
+
+(defn clai-namespaces
+  "Return the loaded `clai` namespaces eligible for instrumentation, sorted
+  by name. Dynamically loaded namespaces (for example, a provider written at
+  runtime) are included the next time [[collect-schemas!]] runs."
+  []
+  (->> (all-ns)
+       (map ns-name)
+       (filter #(str/starts-with? (str %) "clai."))
+       (remove test-namespace?)
+       sort
+       vec))
+
+(defn collect-schemas!
+  "Collect the `:malli/schema` metadata from every public Var in the loaded
+  `clai` namespaces, registering the schemas with Malli. Returns the collected
+  vars."
+  []
+  (let [nses   (clai-namespaces)
+        schema (mi/clj-collect! {:ns nses})]
+    (tel/log! {:level :debug
+               :id    ::collected
+               :data  {:namespaces (count nses)
+                       :schemas    (count schema)}}
+              "Collected malli function schemas")
+    schema))
+
+(defn instrument!
+  "Collect the loaded `clai` namespaces' function schemas and instrument their
+  Vars, so the functions validate their arguments and return values when
+  called. Run it again after loading new `clai` namespaces. Safe to call
+  repeatedly: existing instrumentation is replaced, not nested. Returns the
+  instrumented Vars."
+  []
+  (collect-schemas!)
+  (let [vars (mi/instrument!)]
+    (tel/log! {:level :debug
+               :id    ::instrumented
+               :data  {:vars (count vars)}}
+              "Enabled malli runtime instrumentation")
+    vars))
+
+(defn unstrument!
+  "Remove Malli instrumentation from the instrumented Vars."
+  []
+  (mi/unstrument!)
+  nil)
 
 ;; ---------------------------------------------------------------------------
 ;; Validation

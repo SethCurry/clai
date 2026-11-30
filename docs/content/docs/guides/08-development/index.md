@@ -17,8 +17,9 @@ task test                # same thing
 npm test --prefix web    # the UI's node:test suite for its pure helpers
 ```
 
-The Clojure suite runs with `clai.instrument` loaded, so every schema'd
-function is checked against its malli schema while the tests run. A schema that
+The Clojure suite runs with Malli instrumentation on (`clai.test-support`'s
+`instrument` fixture), so every schema'd function is checked against its
+malli schema while the tests run. A schema that
 has drifted from its function shows up as a test failure rather than a surprise
 in production.
 

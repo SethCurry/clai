@@ -9,8 +9,7 @@
   It also carries the NDJSON helpers Ollama uses for its streaming endpoints.
   OpenRouter (OpenAI-style SSE) is used non-streaming here, so it does not need
   them."
-  (:require [clai.log]
-            [clai.util :as util]
+  (:require [clai.util :as util]
             [cheshire.core :as json]
             [clj-http.client :as http]
             [clojure.java.io :as io]

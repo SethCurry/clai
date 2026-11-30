@@ -6,6 +6,7 @@
   rendering, and namespace bookkeeping."
   (:require [clai.agent.core :as agent]
             [clai.agent.providers.ollama.prompt :as ollama-prompt]
+            [clai.agent.sessions :as sessions]
             [clai.events.schema :as events]
             [clai.repl :as repl]
             [clai.session :as session]
@@ -75,10 +76,10 @@
   "Run `f` with the agent's session and prompt operations stubbed."
   [f]
   (with-redefs [repl/current-agent (delay {:model "stub-model"})
-                agent/new-session! (fn [_ {:keys [cwd]}]
+                sessions/new-session! (fn [_ {:keys [cwd]}]
                                      {:sessionId "stub-session" :cwd cwd})
-                agent/load-session! stub-load-session!
-                agent/list-sessions! (fn [_ _]
+                sessions/load-session! stub-load-session!
+                sessions/list-sessions! (fn [_ _]
                                        {:sessions
                                         [{:sessionId "older"
                                           :cwd       "/tmp"

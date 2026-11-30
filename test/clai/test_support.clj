@@ -3,8 +3,7 @@
   (:require [clai.daemon.postgres :as pg]
             [clai.daemon.postgres.sessions :as sessions]
             [clai.events.compaction :as event-compaction]
-            [clai.instrument :as instrument]
-            [clai.log]
+            [clai.util :as util]
             [clojure.string :as str]
             [taoensso.telemere :as tel])
   (:import [java.io File]
@@ -58,11 +57,11 @@
 (defn instrument
   "Fixture that enables Malli instrumentation for the test's duration."
   [f]
-  (instrument/start!)
+  (util/instrument!)
   (try
     (f)
     (finally
-      (instrument/stop!))))
+      (util/unstrument!))))
 
 ;; ---------------------------------------------------------------------------
 ;; In-memory session store

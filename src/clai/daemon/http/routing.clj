@@ -6,7 +6,10 @@
   capturing a path segment cannot swallow them. The conventional resources
   share one builder, [[crud-routes]], and their per-resource differences live
   in the specs below it."
-  (:require [clai.agent.core :as agent]
+  (:require [clai.agent.configs :as configs]
+            [clai.agent.git :as git]
+            [clai.agent.notes :as notes]
+            [clai.agent.plugins :as plugins]
             [clai.daemon.http.authentication :as authentication]
             [clai.daemon.http.handlers :as handlers]
             [clai.daemon.http.request :as request]
@@ -145,13 +148,13 @@
    :label  "agent configuration"
    :list   (fn [agent _query] {:configs (resources/list-agent-configs agent)})
    :load   (fn [agent config-id]
-             (agent/load-agent-config! agent {:configId config-id}))
+             (configs/load-agent-config! agent {:configId config-id}))
    :create (fn [agent config]
-             (agent/create-agent-config! agent config))
+             (configs/create-agent-config! agent config))
    :update (fn [agent config-id config]
-             (agent/update-agent-config! agent (assoc config :configId config-id)))
+             (configs/update-agent-config! agent (assoc config :configId config-id)))
    :delete (fn [agent config-id]
-             (agent/delete-agent-config! agent {:configId config-id}))})
+             (configs/delete-agent-config! agent {:configId config-id}))})
 
 (def ^:private plugin-spec
   "How the API installs plugins. Every write reloads the daemon's plugin
@@ -159,26 +162,26 @@
   {:path   "/api/plugins"
    :id     :pluginId
    :label  "plugin"
-   :list   (fn [agent _query] (agent/list-plugins! agent {}))
+   :list   (fn [agent _query] (plugins/list-plugins! agent {}))
    :load   (fn [agent plugin-id]
-             (agent/load-plugin! agent {:pluginId plugin-id}))
-   :create (fn [agent plugin] (agent/create-plugin! agent plugin))
+             (plugins/load-plugin! agent {:pluginId plugin-id}))
+   :create (fn [agent plugin] (plugins/create-plugin! agent plugin))
    :update (fn [agent plugin-id plugin]
-             (agent/update-plugin! agent (assoc plugin :pluginId plugin-id)))
+             (plugins/update-plugin! agent (assoc plugin :pluginId plugin-id)))
    :delete (fn [agent plugin-id]
-             (agent/delete-plugin! agent {:pluginId plugin-id}))})
+             (plugins/delete-plugin! agent {:pluginId plugin-id}))})
 
 (def ^:private git-repo-spec
   "How the API stores git repositories."
   {:path   "/api/git-repos"
    :id     :repoId
    :label  "git repository"
-   :list   (fn [agent _query] (agent/list-git-repos! agent {}))
-   :load   (fn [agent repo-id] (agent/load-git-repo! agent {:repoId repo-id}))
-   :create (fn [agent repo] (agent/create-git-repo! agent repo))
+   :list   (fn [agent _query] (git/list-git-repos! agent {}))
+   :load   (fn [agent repo-id] (git/load-git-repo! agent {:repoId repo-id}))
+   :create (fn [agent repo] (git/create-git-repo! agent repo))
    :update (fn [agent repo-id repo]
-             (agent/update-git-repo! agent (assoc repo :repoId repo-id)))
-   :delete (fn [agent repo-id] (agent/delete-git-repo! agent {:repoId repo-id}))})
+             (git/update-git-repo! agent (assoc repo :repoId repo-id)))
+   :delete (fn [agent repo-id] (git/delete-git-repo! agent {:repoId repo-id}))})
 
 (def ^:private git-worktree-spec
   "How the API stores git worktrees. The listing filters on `?repoId=`."
@@ -186,15 +189,15 @@
    :id     :worktreeId
    :label  "git worktree"
    :list   (fn [agent query]
-             (agent/list-git-worktrees! agent {:repoId (get query "repoId")}))
+             (git/list-git-worktrees! agent {:repoId (get query "repoId")}))
    :load   (fn [agent worktree-id]
-             (agent/load-git-worktree! agent {:worktreeId worktree-id}))
-   :create (fn [agent worktree] (agent/create-git-worktree! agent worktree))
+             (git/load-git-worktree! agent {:worktreeId worktree-id}))
+   :create (fn [agent worktree] (git/create-git-worktree! agent worktree))
    :update (fn [agent worktree-id worktree]
-             (agent/update-git-worktree! agent
+             (git/update-git-worktree! agent
                                         (assoc worktree :worktreeId worktree-id)))
    :delete (fn [agent worktree-id]
-             (agent/delete-git-worktree! agent {:worktreeId worktree-id}))})
+             (git/delete-git-worktree! agent {:worktreeId worktree-id}))})
 
 (def ^:private note-spec
   "How the API stores notes. The search route lives in [[special-routes]]
@@ -202,12 +205,12 @@
   {:path   "/api/notes"
    :id     :noteId
    :label  "note"
-   :list   (fn [agent _query] (agent/list-notes! agent {}))
-   :load   (fn [agent note-id] (agent/load-note! agent {:noteId note-id}))
-   :create (fn [agent note] (agent/create-note! agent note))
+   :list   (fn [agent _query] (notes/list-notes! agent {}))
+   :load   (fn [agent note-id] (notes/load-note! agent {:noteId note-id}))
+   :create (fn [agent note] (notes/create-note! agent note))
    :update (fn [agent note-id note]
-             (agent/update-note! agent (assoc note :noteId note-id)))
-   :delete (fn [agent note-id] (agent/delete-note! agent {:noteId note-id}))})
+             (notes/update-note! agent (assoc note :noteId note-id)))
+   :delete (fn [agent note-id] (notes/delete-note! agent {:noteId note-id}))})
 
 ;; ---------------------------------------------------------------------------
 ;; The routing table

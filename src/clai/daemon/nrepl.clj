@@ -8,8 +8,7 @@
   A connection owns one client transport and one nREPL session. Creating the
   connection does not start an nREPL server; the port is normally the one
   `clai.core/start-nrepl!` publishes in `.nrepl-port`."
-  (:require [clai.log]
-            [clai.util :as util]
+  (:require [clai.util :as util]
             [clojure.string :as str]
             [nrepl.core :as nrepl]
             [taoensso.telemere :as tel])

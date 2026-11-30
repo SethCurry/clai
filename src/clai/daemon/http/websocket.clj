@@ -7,7 +7,9 @@
   REPL tab. `clai.daemon.http.routing` upgrades `/ws` to the listener
   [[make-listener]] builds."
   (:require [cheshire.core :as json]
+            [clai.agent.configs :as configs]
             [clai.agent.core :as agent]
+            [clai.agent.sessions :as sessions]
             [clai.daemon.http.resources :as resources]
             [clai.daemon.http.response :as response]
             [clai.daemon.http.state :as state]
@@ -224,7 +226,7 @@
                      :tools     (resources/list-tools (:agent state))})
 
         "load_agent_config"
-        (if-let [config (agent/load-agent-config! (:agent state)
+        (if-let [config (configs/load-agent-config! (:agent state)
                                                   {:configId configId
                                                    :name     name})]
           (send! conn {:type      "agent_config"
@@ -233,7 +235,7 @@
           (send-error! conn requestId "No matching agent configuration"))
 
         "new_session"
-        (let [{:keys [sessionId]} (agent/new-session! (:agent state)
+        (let [{:keys [sessionId]} (sessions/new-session! (:agent state)
                                                       {:cwd      (some-> cwd str)
                                                        :configId (some-> configId str)})]
           (send! conn {:type      "session"
@@ -250,14 +252,14 @@
 
         "delete_session"
         (do
-          (agent/delete-session! (:agent state) {:sessionId (str sessionId)})
+          (sessions/delete-session! (:agent state) {:sessionId (str sessionId)})
           (send! conn {:type      "deleted"
                        :requestId requestId
                        :sessionId (str sessionId)}))
 
         "rename_session"
         (if (and (string? sessionId) (or (nil? title) (string? title)))
-          (if-let [session (agent/rename-session! (:agent state)
+          (if-let [session (sessions/rename-session! (:agent state)
                                                   {:sessionId (str sessionId)
                                                    :title     title})]
             (send-session-renamed! conn requestId session)

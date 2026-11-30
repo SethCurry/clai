@@ -3,6 +3,9 @@
 
   A session is named from its first message: [[generate-title]] asks the model
   the session chats with for a 1 to 5 word title, in one direct provider call.
+  [[name-session!]] stores the generated title on the session row and relays
+  the renamed summary; `clai.agent.core/run-prompt!` calls it for an
+  untitled session's first prompt.
 
   Models do not always obey a request for a bare title, so [[clean-title]]
   normalizes the reply: the first non-blank line, without quoting, list
@@ -13,8 +16,11 @@
       (titles/clean-title \"\\\"Fix the flaky CI build.\\\"\")
       ;; => \"Fix the flaky CI build\""
   (:require [clai.agent.providers.protocol :as protocol]
+            [clai.agent.sessions :as sessions]
             [clai.events.schema :as events]
-            [clojure.string :as str]))
+            [clai.util :as util]
+            [clojure.string :as str]
+            [taoensso.telemere :as tel]))
 
 ;; ---------------------------------------------------------------------------
 ;; Title shape
@@ -108,3 +114,62 @@
                                :history (title-history text)})
            :content
            clean-title))))
+
+;; ---------------------------------------------------------------------------
+;; Naming a session from its first prompt
+;; ---------------------------------------------------------------------------
+
+(defn untitled-first-turn?
+  "True when `session` has no title and its history holds nothing but the
+  opening system prompt, so the prompt about to run is its first message."
+  {:malli/schema [:-> :map boolean?]}
+  [session]
+  (and (str/blank? (str (:title session)))
+       (not-any? (fn [message]
+                   (contains? #{"user" "assistant"} (:role message)))
+                 (:history session))))
+
+(defn prompt-text
+  "The text carried by a prompt's `messages`, joined for titling. Resource
+  links and other non-text blocks contribute whatever text they hold."
+  {:malli/schema [:-> [:sequential :map] :string]}
+  [messages]
+  (->> messages
+       (map (comp events/content->text :content))
+       (remove str/blank?)
+       (str/join "\n\n")))
+
+(defn name-session!
+  "Generate and store a title for `session` from the `text` of its first
+  prompt, then relay the renamed summary to `on-title`.
+
+  Only ever called for an untitled session's first prompt. The title request
+  is a direct provider call made by [[generate-title]]: it reads nothing from
+  the session and records nothing, so naming a session adds no events to its
+  history. A failure -- no usable reply, a provider error -- is logged and
+  ignored: a missing title is not worth failing a prompt over.
+
+  Returns the renamed session summary, or nil when the session stayed
+  untitled."
+  {:malli/schema [:-> :map :map [:maybe fn?] :string [:maybe :map]]}
+  [agent session on-title text]
+  (try
+    (when-let [title (generate-title agent text)]
+      (when-let [summary (sessions/rename-session!
+                          agent
+                          {:sessionId (:sessionId session)
+                           :title     title})]
+        (tel/log! {:level :info
+                   :id    ::session-titled
+                   :data  {:sessionId (:sessionId session)
+                           :title     (:title summary)}}
+                  "Named session from its first prompt")
+        (when on-title (on-title summary))
+        summary))
+    (catch Throwable e
+      (tel/log! {:level :warn
+                 :id    ::session-title-failed
+                 :data  {:sessionId (:sessionId session)
+                         :error     (util/error-message e)}}
+                "Could not name the session")
+      nil)))

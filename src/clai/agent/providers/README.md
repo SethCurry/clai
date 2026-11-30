@@ -231,9 +231,9 @@ which provider answered:
    prefixes are recognized from `provider-names`, while the `/` in a model name
    keeps meaning OpenRouter (see `model-spec`).
 6. Finish the wiring: a `<provider>-config` sub-map in `clai.config/config` if
-   it takes options, a label in `clai.agent.providers.http/provider-labels` for
-   log lines and errors, and the namespace in the `clai.instrument` require
-   list so its `:malli/schema` metadata gets collected.
+   it takes options, and a label in `clai.agent.providers.http/provider-labels`
+   for log lines and errors. Its `:malli/schema` metadata is picked up
+   automatically: instrumentation collects every loaded `clai.` namespace.
 7. Test it the way the other providers are tested: stub
    `clj-http.client/request` and assert on the request body the client builds
    (see [`test/clai/agent/providers/ollama_test.clj`](../../../../test/clai/agent/providers/ollama_test.clj)),

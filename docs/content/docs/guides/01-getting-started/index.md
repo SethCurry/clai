@@ -28,7 +28,9 @@ agent, not just the implementation language.
 clai (one JVM)
 ├── clai.daemon.http ── the React UI (/ws, /api) and the JSON API
 │   └── nREPL bridge ── the REPL panel and `clai shell` evaluate through it
-├── clai.agent.core ── the chat loop, sessions, tool calls
+├── clai.agent.core ── the agent map, its tools, prompt execution
+│   ├── chat ── the chat loop: provider turns, tool calls
+│   ├── sessions / titles / configs / plugins / git / notes / stats ── operations
 │   ├── providers ── Ollama, OpenRouter
 │   ├── tools/builtin ── files, shell, notes, lsp, sub-agents
 │   │   └── eval_clojure ── evaluates in this same JVM

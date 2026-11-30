@@ -13,7 +13,7 @@
   run the REPL in this process instead.
 
   With no arguments (or `help`) it prints usage."
-  (:require [clai.log]
+  (:require [clai.util]
             [clojure.java.io :as io]
             [clojure.pprint :as pprint]
             [clojure.string :as str])

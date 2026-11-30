@@ -55,7 +55,6 @@
             [clai.daemon.http.routing :as routing]
             [clai.daemon.http.state :as state]
             [clai.daemon.postgres.users :as users]
-            [clai.log]
             [clai.plugins :as plugins]
             [clai.util :as util]
             [clojure.java.io :as io]

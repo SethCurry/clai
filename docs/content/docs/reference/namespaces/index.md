@@ -48,7 +48,9 @@ shows how a plugin adds per-namespace tools.
 | ------------------------------------ | ------------------------------------------------------------------------------- |
 | `clai.core`                          | CLI: `nrepl`, `shell`, `web`.                                                   |
 | `clai.repl`                          | The in-process REPL client: `new!`, `prompt!`, `resume!`, session namespaces.   |
-| `clai.agent.core`                    | The agent: configuration, sessions, the chat loop, everything the daemon calls. |
+| `clai.agent.core`                    | The agent: configuration, tool registries, prompt execution.                     |
+| `clai.agent.chat`                   | The chat loop: provider turns, tool rounds, streamed updates.                   |
+| `clai.agent.sessions` and siblings  | Storage operations: sessions, titles, configs, plugins, git, notes, stats.     |
 | `clai.agent.providers` / `.protocol` | Provider resolution and the provider interface.                                 |
 | `clai.agent.tools.*`                 | Tool schemas, immutable registries, invocation, and the built-ins.              |
 | `clai.events.schema`                 | The event vocabulary shared by the loop, the log, the REPL and the UI.          |
@@ -58,12 +60,11 @@ shows how a plugin adds per-namespace tools.
 | `clai.home.core`                     | The namespace `eval_clojure` runs in &mdash; the agent's REPL.                  |
 | `clai.shell.*`                       | REPL-friendly `git`, `docker`, `task`, browser and process helpers.             |
 | `clai.plugins`                       | Jar plugin loading and the middleware hooks.                                    |
-| `clai.instrument`                    | Malli collection and runtime instrumentation.                                   |
 | `clai.config`                        | Config discovery, resolution, and provider/storage client construction.          |
 | `clai.lsp`                           | `clojure-lsp` process management behind the LSP tools.                          |
 
 Four files carry most of the design: `src/clai/repl.clj` (driving a session),
-`src/clai/agent/core.clj` (the loop), `src/clai/agent/tools/registry.clj`
+`src/clai/agent/chat.clj` (the loop), `src/clai/agent/tools/registry.clj`
 (tools as values), and `src/clai/agent/providers/protocol.clj` (the provider
 seam).
 
@@ -155,7 +156,7 @@ missing and never touches what exists.
 If you are skimming rather than reading:
 
 1. `src/clai/repl.clj` &mdash; how a session is driven.
-2. `src/clai/agent/core.clj` &mdash; the loop and its boundaries.
+2. `src/clai/agent/chat.clj` &mdash; the loop and its boundaries.
 3. `src/clai/agent/tools/registry.clj` &mdash; why tools are just maps.
 4. `src/clai/agent/providers/protocol.clj` &mdash; the provider seam.
 5. `doc/plugins.md` and `web/README.md` &mdash; the plugin contract and the

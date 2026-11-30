@@ -54,7 +54,6 @@
             [clai.agent.providers.protocol :as protocol]
             [clai.agent.providers.ollama.schemas :as schemas]
             [clai.events.schema :as events]
-            [clai.log]
             [clai.util :as util]
             [taoensso.telemere :as tel]))
 

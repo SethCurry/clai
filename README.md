@@ -70,8 +70,9 @@ point at:
    `chat`, `assistant-message`, `tools`, `token-usage`). A provider that cannot
    do something says so through its capability map instead of pretending.
 5. **Malli everywhere, checked at runtime.** Every schema'd function carries a
-   `:malli/schema`, and requiring `clai.instrument` instruments all of them, so
-   argument and return contracts are enforced while the system runs — 369
+   `:malli/schema`, and the test suite's `instrument` fixture instruments all
+   of them, so argument and return contracts are enforced while the tests
+   run — 369
    schemas in the current tree. In a system where the agent rewrites live code,
    runtime contracts are the safety net a compiler would otherwise be.
 
@@ -339,7 +340,9 @@ docstring. The **Stats** page reads the event log. One process, several views.
 clai (one JVM)
 ├── clai.daemon.http ── the React UI (/ws, /api) and the JSON API
 │   └── nREPL bridge ── the REPL panel and `clai shell` evaluate through it
-├── clai.agent.core ── the chat loop, sessions, tool calls
+├── clai.agent.core ── the agent map, its tools, prompt execution
+│   ├── chat ── the chat loop: provider turns, tool calls
+│   ├── sessions / titles / configs / plugins / git / notes / stats ── operations
 │   ├── providers ── Ollama, OpenRouter
 │   ├── tools/builtin ── files, shell, notes, lsp, sub-agents
 │   │   └── eval_clojure ── evaluates in this same JVM
@@ -360,7 +363,9 @@ A few namespace landmarks, if you are reading the code:
 | ------------------------------------ | ------------------------------------------------------------------------------- |
 | `clai.core`                          | CLI: `nrepl`, `shell`, `web`.                                                   |
 | `clai.repl`                          | The in-process REPL client: `new!`, `prompt!`, `resume!`, session namespaces.   |
-| `clai.agent.core`                    | The agent: configuration, sessions, the chat loop, everything the daemon calls. |
+| `clai.agent.core`                    | The agent: configuration, tool registries, prompt execution.                     |
+| `clai.agent.chat`                   | The chat loop: provider turns, tool rounds, streamed updates.                   |
+| `clai.agent.sessions` and siblings  | Storage operations: sessions, titles, configs, plugins, git, notes, stats.     |
 | `clai.agent.providers` / `.protocol` | Provider resolution and the provider interface.                                 |
 | `clai.agent.tools.*`                 | Tool schemas, immutable registries, invocation, and the built-ins.              |
 | `clai.events.schema`                 | The event vocabulary shared by the loop, the log, the REPL and the UI.          |
@@ -369,10 +374,9 @@ A few namespace landmarks, if you are reading the code:
 | `clai.home.core`                     | The namespace `eval_clojure` runs in — the agent's REPL.                        |
 | `clai.shell.*`                       | REPL-friendly `git`, `docker`, `task`, browser and process helpers.             |
 | `clai.plugins`                       | Jar plugin loading and the middleware hooks.                                    |
-| `clai.instrument`                    | Malli collection and runtime instrumentation.                                   |
 
 If you are skimming the code rather than reading it, four files carry most of
-the ideas: `src/clai/repl.clj` (driving a session), `src/clai/agent/core.clj`
+the ideas: `src/clai/repl.clj` (driving a session), `src/clai/agent/chat.clj`
 (the loop), `src/clai/agent/tools/registry.clj` (tools as values) and
 `src/clai/agent/providers/protocol.clj` (the provider seam).
 
@@ -574,8 +578,9 @@ task cljdoc              # serve the cljdoc docs locally
 npm test --prefix web    # the UI's node:test suite for its pure helpers
 ```
 
-The suite runs with `clai.instrument` loaded, so every schema'd function is
-checked against its malli schema while the tests run — a schema that has
+The suite runs with Malli instrumentation on (`clai.test-support`'s
+`instrument` fixture), so every schema'd function is checked against its
+malli schema while the tests run — a schema that has
 drifted from its function shows up as a test failure rather than a surprise in
 production.
 

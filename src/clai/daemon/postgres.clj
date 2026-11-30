@@ -63,7 +63,6 @@
       (pg/exec! (:datasource client) ::insert-session
                 \"INSERT INTO agent_session DEFAULT VALUES RETURNING id\" [])"
   (:require [cheshire.core :as json]
-            [clai.log]
             [clai.util :as util]
             [clojure.java.io :as io]
             [clojure.string :as str]

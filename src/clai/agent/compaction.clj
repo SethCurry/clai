@@ -24,7 +24,7 @@
   only needs to be a good guess.
 
   Nothing here touches storage. [[compact-history]] takes a history vector and
-  returns the summary to record; `clai.agent.core` appends it as a
+  returns the summary to record; `clai.agent.chat` appends it as a
   `compaction` event (see `clai.events.compaction`), so the older messages stay
   in the log and reading the session back ignores them.
 
