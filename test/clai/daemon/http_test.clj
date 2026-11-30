@@ -6,6 +6,9 @@
   (:require [cheshire.core :as json]
             [clai.agent.core :as agent]
             [clai.daemon.http :as http]
+            [clai.daemon.http.response :as response]
+            [clai.daemon.http.routing :as routing]
+            [clai.daemon.http.websocket :as websocket]
             [clai.test-support :refer [instrument quiet-logs]]
             [clojure.java.io :as io]
             [clojure.string :as str]
@@ -241,7 +244,7 @@
         (let [daemon-state (state store)
               session      (new-session store "/tmp/project")
               id           (:sessionId session)]
-          (http/handle-message! daemon-state conn
+          (websocket/handle-message! daemon-state conn
                                 (json/generate-string
                                  {:type      "rename_session"
                                   :requestId "r1"
@@ -252,7 +255,7 @@
           (is (= "Fix the build" (:title (get @store id))))
 
           (reset! sent [])
-          (http/handle-message! daemon-state conn
+          (websocket/handle-message! daemon-state conn
                                 (json/generate-string
                                  {:type      "rename_session"
                                   :requestId "r2"
@@ -261,7 +264,7 @@
           (is (nil? (get-in (first @sent) [:session :title])))
 
           (reset! sent [])
-          (http/handle-message! daemon-state conn
+          (websocket/handle-message! daemon-state conn
                                 (json/generate-string
                                  {:type      "rename_session"
                                   :requestId "r3"
@@ -306,7 +309,7 @@
           (let [handler (http/handler (state store))]
             (is (= {:plugins plugins}
                    (response-body (handler (request :get "/api/plugins"))))))
-          (http/handle-message! (state store) conn
+          (websocket/handle-message! (state store) conn
                                 (json/generate-string
                                  {:type "list_plugins" :requestId "r-plugins"}))
           (is (= {:type "plugins"
@@ -325,7 +328,7 @@
     (with-fake-agent store
       (fn []
         (with-redefs [agent/list-tools! (fn [_ _] {:tools tools})]
-          (http/handle-message! (state store) conn
+          (websocket/handle-message! (state store) conn
                                 (json/generate-string
                                  {:type "list_tools" :requestId "r-tools"}))
           (is (= {:type "tools"
@@ -791,8 +794,8 @@
         (is (= 404 (:status (handler (request :get "/api/nope")))))))))
 
 (deftest the-routing-table-prefers-literal-paths-and-decodes-captures
-  (let [match  @#'http/find-route
-        routes (var-get #'http/api-routes)
+  (let [match  @#'routing/find-route
+        routes (var-get #'routing/api-routes)
         route  (fn [request] (first (match routes request)))]
     (testing "a literal path wins over a capture template"
       (is (= "/api/notes/search"
@@ -843,7 +846,7 @@
     (with-fake-agent store
       (fn []
         (let [daemon-state (state store)]
-          (http/handle-message! daemon-state conn
+          (websocket/handle-message! daemon-state conn
                                 "{\"type\":\"list_sessions\",\"requestId\":\"r1\"}")
           (is (= {:type "sessions" :requestId "r1" :sessions []}
                  (first @sent)))
@@ -851,19 +854,19 @@
           (reset! sent [])
           (with-redefs [agent/list-agent-configs!
                         (fn [_ _] {:configs [{:configId "3" :name "fast"}]})]
-            (http/handle-message! daemon-state conn
+            (websocket/handle-message! daemon-state conn
                                   "{\"type\":\"list_agent_configs\",\"requestId\":\"r-config\"}")
             (is (= {:type "agent_configs"
                     :requestId "r-config"
                     :configs [{:configId "3" :name "fast"}]}
                    (first @sent))))
           (reset! sent [])
-          (http/handle-message! daemon-state conn
+          (websocket/handle-message! daemon-state conn
                                 "{\"type\":\"new_session\",\"requestId\":\"r2\",\"cwd\":\"/tmp\"}")
           (let [id (get-in (first @sent) [:session :sessionId])]
             (is (string? id))
             (reset! sent [])
-            (http/handle-message! daemon-state conn
+            (websocket/handle-message! daemon-state conn
                                   (json/generate-string
                                    {:type      "prompt"
                                     :requestId "r3"
@@ -896,7 +899,7 @@
                         {:stopReason "end_turn"})]
           (let [daemon-state (state store)
                 id           (:sessionId (new-session store "/tmp/project"))]
-            (#'http/run-prompt! daemon-state conn "r1" id "hi")
+            (#'websocket/run-prompt! daemon-state conn "r1" id "hi")
             (is (wait-until #(some (fn [message]
                                      (= "prompt_done" (:type message)))
                                    @sent)))
@@ -936,10 +939,10 @@
                         {:stopReason "end_turn"})]
           (let [daemon-state (state store)
                 id           (:sessionId (new-session store "/tmp"))]
-            (#'http/run-prompt! daemon-state conn-a "r1" id "first")
+            (#'websocket/run-prompt! daemon-state conn-a "r1" id "first")
             (is (true? (deref started 2000 false)))
 
-            (#'http/run-prompt! daemon-state conn-b "r2" id "second")
+            (#'websocket/run-prompt! daemon-state conn-b "r2" id "second")
             (is (= "error" (:type (first @sent-b))))
             (is (re-find #"already running for this session"
                          (:message (first @sent-b))))
@@ -954,7 +957,7 @@
 
 (deftest json-encoding-handles-instants
   (is (= {"start_time" "1970-01-01T00:00:00Z"}
-         (#'http/json-safe {:start_time (Instant/ofEpochMilli 0)}))))
+         (#'response/json-safe {:start_time (Instant/ofEpochMilli 0)}))))
 
 (deftest session-completions-list-the-working-directory
   (let [store (atom {})

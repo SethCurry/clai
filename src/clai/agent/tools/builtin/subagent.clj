@@ -16,6 +16,8 @@
   to avoid unbounded recursion; an explicit `tools` list may include it, up to
   [[default-max-depth]] levels of nesting."
   (:require [clai.agent.providers :as providers]
+            [clai.agent.providers.messages :as messages]
+            [clai.agent.providers.protocol :as protocol]
             [clai.agent.tools.invoke :as invoke]
             [clai.agent.tools.registry :as registry]
             [clai.util :as util]
@@ -116,11 +118,11 @@
   either `{:message ...}` or `{:error <throwable>}`."
   [client model history tool-registry chat-opts]
   (try
-    {:message (providers/complete client
-                                  {:model     model
-                                   :history   history
-                                   :tools     (registry/specs tool-registry)
-                                   :chat-opts chat-opts})}
+    {:message (protocol/complete client
+                                 {:model     model
+                                  :history   history
+                                  :tools     (registry/specs tool-registry)
+                                  :chat-opts chat-opts})}
     (catch Throwable e
       {:error e})))
 
@@ -154,7 +156,7 @@
           (str "Error: sub-agent request failed: "
                (util/error-message error))
 
-          (providers/has-tool-calls? message)
+          (messages/has-tool-calls? message)
           (let [tool-calls (:tool_calls message)
                 results    (invoke/execute-calls tool-registry tool-calls
                                                  context)
@@ -162,7 +164,7 @@
             (tel/log! {:level :debug
                        :id    ::subagent-tool-round
                        :data  {:round round
-                               :tools (mapv #(or (providers/tool-call-name %)
+                               :tools (mapv #(or (messages/tool-call-name %)
                                                  "?")
                                             tool-calls)}}
                       "Sub-agent executed tool calls")

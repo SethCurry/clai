@@ -159,14 +159,14 @@ event, so `token-usage` returns nil for every partial event.
 ;; Then chat with whichever client that resolver picked.
 (let [{:keys [client model]} (providers/model-client
                               clients "openrouter:anthropic/claude-sonnet-4" :ollama)]
-  (providers/respond client
+  (protocol/respond client
                      {:model   model
                       :history [{:role "user" :content "ping"}]}))
 
 ;; Ask a provider what it supports, and translate tool definitions yourself.
-(providers/capabilities (:openrouter clients))
-(providers/tools (:ollama clients)
-                 [{:function {:name "read_file" :parameters {:type "object"}}}])
+(protocol/capabilities (:openrouter clients))
+(protocol/tools (:ollama clients)
+                [{:function {:name "read_file" :parameters {:type "object"}}}])
 
 ;; The provider namespaces are also usable on their own, including streaming.
 (ollama/chat (ollama/make-client)

@@ -8,7 +8,8 @@
 
   The messages produced here are the provider-neutral stored shape (see
   `clai.agent.providers.messages`); each provider converts them into its own
-  wire format when a chat turn is sent (`clai.agent.providers/chat-request`).
+  wire format when a chat turn is sent
+  (`clai.agent.providers.protocol/chat-request`).
   The namespace keeps its `ollama` name because the shape is Ollama's."
   (:require [clai.agent.providers.messages :as messages]
             [clai.agent.resources :as resources]

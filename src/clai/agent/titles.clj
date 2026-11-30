@@ -12,7 +12,7 @@
 
       (titles/clean-title \"\\\"Fix the flaky CI build.\\\"\")
       ;; => \"Fix the flaky CI build\""
-  (:require [clai.agent.providers :as providers]
+  (:require [clai.agent.providers.protocol :as protocol]
             [clai.events.schema :as events]
             [clojure.string :as str]))
 
@@ -103,8 +103,8 @@
   [agent prompt]
   (let [text (str/trim (events/content->text prompt))]
     (when-not (str/blank? text)
-      (->> (providers/complete (:client agent)
-                               {:model   (:model agent)
-                                :history (title-history text)})
+      (->> (protocol/complete (:client agent)
+                              {:model   (:model agent)
+                               :history (title-history text)})
            :content
            clean-title))))

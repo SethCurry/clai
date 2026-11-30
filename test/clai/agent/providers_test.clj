@@ -2,8 +2,10 @@
   "Tests for provider selection: which provider serves a model name, and that a
   chat turn reaches the right provider client."
   (:require [clai.agent.providers :as providers]
+            [clai.agent.providers.messages :as messages]
             [clai.agent.providers.ollama :as ollama]
             [clai.agent.providers.openrouter :as openrouter]
+            [clai.agent.providers.protocol :as protocol]
             [clai.test-support :refer [quiet-logs]]
             [clojure.test :refer :all]))
 
@@ -92,11 +94,11 @@
                     (swap! requests conj req)
                     {:message {:role "assistant" :content "pong"}})]
       (is (= {:role "assistant" :content "pong"}
-             (providers/complete (:ollama clients)
-                                 {:model     "gemma3"
-                                  :history   [{:role "user" :content "ping"}]
-                                  :tools     []
-                                  :chat-opts {:options {:temperature 0.5}}})))
+             (protocol/complete (:ollama clients)
+                                {:model     "gemma3"
+                                 :history   [{:role "user" :content "ping"}]
+                                 :tools     []
+                                 :chat-opts {:options {:temperature 0.5}}})))
       (is (= {:model    "gemma3"
               :messages [{:role "user" :content "ping"}]
               :stream   false
@@ -111,22 +113,22 @@
                     {:choices [{:message {:role    "assistant"
                                           :content "pong"}}]})]
       (is (= {:role "assistant" :content "pong"}
-             (providers/complete (:openrouter clients)
-                                 {:model     "anthropic/claude-sonnet-4"
-                                  :history   [{:role    "assistant"
-                                               :content ""
-                                               :thinking "hmm"
-                                               :tool_calls
-                                               [{:id       "call-1"
-                                                 :function {:name "echo"
-                                                            :arguments {:text "hi"}}}]}
-                                              {:role         "tool"
-                                               :name         "echo"
-                                               :tool_call_id "call-1"
-                                               :content      "echo:hi"}]
-                                  :tools     [{:type "function"
-                                               :function {:name "echo"}}]
-                                  :chat-opts {:think true}})))
+             (protocol/complete (:openrouter clients)
+                                {:model     "anthropic/claude-sonnet-4"
+                                 :history   [{:role    "assistant"
+                                              :content ""
+                                              :thinking "hmm"
+                                              :tool_calls
+                                              [{:id       "call-1"
+                                                :function {:name "echo"
+                                                           :arguments {:text "hi"}}}]}
+                                             {:role         "tool"
+                                              :name         "echo"
+                                              :tool_call_id "call-1"
+                                              :content      "echo:hi"}]
+                                 :tools     [{:type "function"
+                                              :function {:name "echo"}}]
+                                 :chat-opts {:think true}})))
       (let [request (first @requests)]
         (is (= "anthropic/claude-sonnet-4" (:model request)))
         (is (= [{:role       "assistant"
@@ -147,30 +149,30 @@
   (with-redefs [ollama/chat     (fn [_ _] {:message {:role "assistant"
                                                      :content "ollama"}})
                 openrouter/chat (fn [_ _] {:choices [{:message {:content "openrouter"}}]})]
-    (is (= "ollama" (:content (providers/complete (:ollama clients)
-                                                  {:model "gemma3" :history []}))))
-    (is (= "openrouter" (:content (providers/complete (:openrouter clients)
-                                                      {:model "a/b" :history []}))))))
+    (is (= "ollama" (:content (protocol/complete (:ollama clients)
+                                                 {:model "gemma3" :history []}))))
+    (is (= "openrouter" (:content (protocol/complete (:openrouter clients)
+                                                     {:model "a/b" :history []}))))))
 
 (deftest unknown-clients-are-rejected
   (is (thrown-with-msg? clojure.lang.ExceptionInfo #"Not a provider client"
-                        (providers/chat {:provider :gemini} {:model "x"
-                                                             :messages []}))))
+                        (protocol/chat {:provider :gemini} {:model "x"
+                                                            :messages []}))))
 
 ;; ---------------------------------------------------------------------------
-;; Message helpers are re-exported
+;; Message helpers
 ;; ---------------------------------------------------------------------------
 
 (deftest tool-call-helpers-work-on-normalized-messages
   (let [call {:id       "call-1"
               :function {:name "echo" :arguments {:text "hi"}}}]
-    (is (providers/has-tool-calls? {:tool_calls [call]}))
-    (is (not (providers/has-tool-calls? {:content "hi"})))
-    (is (= "call-1" (providers/tool-call-id call)))
-    (is (= "echo" (providers/tool-call-name call)))
-    (is (= "echo {:text \"hi\"}" (providers/tool-call-title call)))
-    (is (= "failed" (providers/tool-result-status "Error: nope")))
-    (is (= "completed" (providers/tool-result-status "ok")))))
+    (is (messages/has-tool-calls? {:tool_calls [call]}))
+    (is (not (messages/has-tool-calls? {:content "hi"})))
+    (is (= "call-1" (messages/tool-call-id call)))
+    (is (= "echo" (messages/tool-call-name call)))
+    (is (= "echo {:text \"hi\"}" (messages/tool-call-title call)))
+    (is (= "failed" (messages/tool-result-status "Error: nope")))
+    (is (= "completed" (messages/tool-result-status "ok")))))
 
 ;; ---------------------------------------------------------------------------
 ;; The provider interface
@@ -178,20 +180,20 @@
 
 (deftest clients-answer-the-provider-interface
   (doseq [[provider client] clients]
-    (is (= provider (:provider (providers/capabilities client)))
+    (is (= provider (:provider (protocol/capabilities client)))
         "a client reports the provider it belongs to")
-    (is (providers/supports-tools? client))
-    (is (providers/supports-usage? client))
-    (is (map? (providers/chat-request client {:model   "m"
-                                              :history [{:role "user"
-                                                         :content "hi"}]})))
-    (is (map? (providers/assistant-message client {})))))
+    (is (protocol/supports-tools? client))
+    (is (protocol/supports-usage? client))
+    (is (map? (protocol/chat-request client {:model   "m"
+                                             :history [{:role "user"
+                                                        :content "hi"}]})))
+    (is (map? (protocol/assistant-message client {})))))
 
 (deftest unsupported-features-are-declared-not-faked
-  (is (false? (get-in (providers/capabilities (:ollama clients))
+  (is (false? (get-in (protocol/capabilities (:ollama clients))
                       [:usage :cost?]))
       "Ollama reports timings, not money")
-  (is (true? (get-in (providers/capabilities (:openrouter clients))
+  (is (true? (get-in (protocol/capabilities (:openrouter clients))
                      [:usage :cost?]))
       "OpenRouter prices every request"))
 
@@ -199,9 +201,9 @@
   (let [spec {:function {:name "echo" :parameters {:type "object"}}}
         want [{:type     "function"
                :function {:name "echo" :parameters {:type "object"}}}]]
-    (is (= want (providers/tools (:ollama clients) [spec])))
-    (is (= want (providers/tools (:openrouter clients) [spec])))
-    (is (nil? (providers/tools (:ollama clients) []))
+    (is (= want (protocol/tools (:ollama clients) [spec])))
+    (is (= want (protocol/tools (:openrouter clients) [spec])))
+    (is (nil? (protocol/tools (:ollama clients) []))
         "no tools means no :tools key, not an empty one")))
 
 (deftest token-usage-is-normalized-per-provider
@@ -210,10 +212,10 @@
           :total-tokens  14
           :cost          nil
           :raw           {:prompt_eval_count 10 :eval_count 4}}
-         (providers/token-usage (:ollama clients)
-                                {:prompt_eval_count 10 :eval_count 4})))
-  (is (nil? (providers/token-usage (:ollama clients)
-                                   {:message {:role "assistant"}}))
+         (protocol/token-usage (:ollama clients)
+                               {:prompt_eval_count 10 :eval_count 4})))
+  (is (nil? (protocol/token-usage (:ollama clients)
+                                  {:message {:role "assistant"}}))
       "Ollama's streamed events carry no counts")
   (is (= {:input-tokens        10
           :output-tokens       4
@@ -227,7 +229,7 @@
                                 :cost                    0.25
                                 :prompt_tokens_details   {:cached_tokens 6}
                                 :completion_tokens_details {:reasoning_tokens 2}}}
-         (providers/token-usage
+         (protocol/token-usage
           (:openrouter clients)
           {:usage {:prompt_tokens              10
                    :completion_tokens         4
@@ -235,7 +237,7 @@
                    :cost                      0.25
                    :prompt_tokens_details     {:cached_tokens 6}
                    :completion_tokens_details {:reasoning_tokens 2}}})))
-  (is (nil? (providers/token-usage (:openrouter clients) {}))))
+  (is (nil? (protocol/token-usage (:openrouter clients) {}))))
 
 (deftest respond-keeps-the-raw-response-and-the-usage
   (let [response {:message           {:role "assistant" :content "pong"}
@@ -249,6 +251,6 @@
                          :cost          nil
                          :raw           {:prompt_eval_count 3 :eval_count 2}}
               :response response}
-             (providers/respond (:ollama clients)
-                                {:model   "gemma3"
-                                 :history [{:role "user" :content "ping"}]}))))))
+             (protocol/respond (:ollama clients)
+                               {:model   "gemma3"
+                                :history [{:role "user" :content "ping"}]}))))))

@@ -3,7 +3,7 @@
   deciding what a compaction keeps, and summarizing the rest with the session's
   own model."
   (:require [clai.agent.compaction :as compaction]
-            [clai.agent.providers :as providers]
+            [clai.agent.providers.protocol :as protocol]
             [clai.events.compaction :as event-compaction]
             [clai.test-support :refer [instrument quiet-logs]]
             [clojure.string :as str]
@@ -51,7 +51,7 @@
   `summary-1`, `summary-2`, ... and records every request in `requests`."
   [f]
   (let [requests (atom [])]
-    (with-redefs [providers/complete
+    (with-redefs [protocol/complete
                   (fn [_client spec]
                     (swap! requests conj spec)
                     {:role    "assistant"
@@ -203,7 +203,7 @@
                         "Earlier work")))))
 
 (deftest summarize-returns-nothing-for-an-empty-reply
-  (with-redefs [providers/complete (fn [_ _] {:role "assistant" :content "   "})]
+  (with-redefs [protocol/complete (fn [_ _] {:role "assistant" :content "   "})]
     (is (nil? (compaction/summarize stub-agent {:older (history 2)})))))
 
 ;; ---------------------------------------------------------------------------
@@ -292,14 +292,14 @@
            "a session keeps exactly one summary")))))
 
 (deftest compact-history-keeps-a-summary-that-would-not-shrink-the-history
-  (with-redefs [providers/complete
+  (with-redefs [protocol/complete
                 (fn [_ _]
                   {:role "assistant" :content (apply str (repeat 50000 "s"))})]
     (is (nil? (compaction/compact-history stub-agent (history 20)))
         "a summary longer than what it summarizes is not stored")))
 
 (deftest compact-history-survives-a-failing-summary-request
-  (with-redefs [providers/complete (fn [_ _]
-                                     (throw (ex-info "provider down" {})))]
+  (with-redefs [protocol/complete (fn [_ _]
+                                    (throw (ex-info "provider down" {})))]
     (is (nil? (compaction/compact-history stub-agent (history 20)))
         "a failed summary is skipped rather than failing the prompt")))

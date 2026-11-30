@@ -45,7 +45,9 @@
                                               chat options."
   (:require [clai.agent.compaction :as compaction]
             [clai.agent.providers :as providers]
+            [clai.agent.providers.messages :as messages]
             [clai.agent.providers.ollama.prompt :as ollama-prompt]
+            [clai.agent.providers.protocol :as protocol]
             [clai.agent.titles :as titles]
             [clai.agent.tools.builtin :as tools-builtin]
             [clai.agent.tools.invoke :as tool-invoke]
@@ -925,14 +927,14 @@
   "Emit a running `tool_call` event announcing that `call` has started with
   parsed `args`. Returns the id used for the event."
   [on-update call args]
-  (let [id (providers/tool-call-id call)]
+  (let [id (messages/tool-call-id call)]
     (emit! on-update
            {:type       "tool_call"
             :id         id
             :start_time (Instant/now)
             :input      args
-            :name       (providers/tool-call-name call)
-            :title      (providers/tool-call-title call)
+            :name       (messages/tool-call-name call)
+            :title      (messages/tool-call-title call)
             :status     "running"})
     id))
 
@@ -949,7 +951,7 @@
          {:type   "tool_call"
           :id     id
           :output (str result)
-          :status (providers/tool-result-status result)}))
+          :status (messages/tool-result-status result)}))
 
 (defn- send-thought
   "Relay the model's reasoning text in `msg` as an `agent_thought` event.
@@ -1005,7 +1007,7 @@
   "Run one model tool call, streaming its activity to the caller, and return
   the `tool`-role history message recording its result."
   [on-update session-id ctx call]
-  (let [tool-name (or (providers/tool-call-name call) "?")
+  (let [tool-name (or (messages/tool-call-name call) "?")
         [id args] (tool-invoke/tool-call->id+args call)
         tool-id   (or id tool-name)
         call-id   (send-tool-call-started on-update call args)]
@@ -1068,11 +1070,11 @@
                      :tools     (count tool-specs)}}
             "Sending chat request")
   (try
-    (let [{:keys [message usage]} (providers/respond client
-                                                     {:model     model
-                                                      :history   history
-                                                      :tools     tool-specs
-                                                      :chat-opts chat-opts})]
+    (let [{:keys [message usage]} (protocol/respond client
+                                                    {:model     model
+                                                     :history   history
+                                                     :tools     tool-specs
+                                                     :chat-opts chat-opts})]
       (when usage
         (tel/log! {:level :debug
                    :id    ::chat-usage
@@ -1180,7 +1182,7 @@
             error
             (do
               (send-thought on-update message)
-              (if (providers/has-tool-calls? message)
+              (if (messages/has-tool-calls? message)
                 (do (run-tool-round session-id message opts)
                     (recur (inc round)))
                 (finish-reply postgres (:session opts) message round)))))))))

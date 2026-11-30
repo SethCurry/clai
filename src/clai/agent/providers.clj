@@ -26,17 +26,20 @@
 
   ## Chatting
 
-  [[complete]] is the whole conversation turn in one call: it converts the
-  stored session history into the provider's wire format, sends the request,
-  and normalizes the reply into the assistant-message shape described in
-  `clai.agent.providers.messages`, so the agent loop stays provider-agnostic.
-  [[respond]] does the same and also returns the provider's raw response and
-  its normalized token usage. [[capabilities]], [[tools]], and [[token-usage]]
-  answer what a given provider can do and reports.
+  Chatting itself goes through `clai.agent.providers.protocol`, the provider
+  interface: `protocol/complete` is the whole conversation turn in one call --
+  it converts the stored session history into the provider's wire format,
+  sends the request, and normalizes the reply into the assistant-message
+  shape described in `clai.agent.providers.messages`, so the agent loop stays
+  provider-agnostic. `protocol/respond` does the same and also returns the
+  provider's raw response and its normalized token usage.
+  `protocol/capabilities`, `protocol/tools`, and `protocol/token-usage` answer
+  what a given provider can do and reports.
 
   Example:
 
       (require '[clai.agent.providers :as providers]
+               '[clai.agent.providers.protocol :as protocol]
                '[clai.config :as config])
 
       (def clients (providers/make-clients (config/load-config)))
@@ -44,15 +47,14 @@
       ;; Resolve the model to its provider's client, then run one turn.
       (let [{:keys [client model]}
             (providers/model-client clients \"openrouter:openai/gpt-4o-mini\" :ollama)]
-        (providers/respond client
-                           {:model   model
-                            :history [{:role \"user\" :content \"ping\"}]}))
+        (protocol/respond client
+                          {:model   model
+                           :history [{:role \"user\" :content \"ping\"}]}))
       ;; => {:message  {:role \"assistant\" :content \"pong\"}
       ;;     :usage    {:input-tokens 8 :output-tokens 2 :total-tokens 10
       ;;                :cost 0.000012, ...}
       ;;     :response {...OpenRouter's own response map...}}"
-  (:require [clai.agent.providers.messages :as messages]
-            [clai.agent.providers.ollama :as ollama]
+  (:require [clai.agent.providers.ollama :as ollama]
             [clai.agent.providers.openrouter :as openrouter]
             [clai.agent.providers.protocol :as protocol]
             [clai.util :as util]
@@ -206,33 +208,3 @@
   (let [{:keys [provider] :as spec} (model-spec model default-provider)]
     (assoc spec :client (client-for clients provider))))
 
-;; ---------------------------------------------------------------------------
-;; Chatting through the client's provider
-;; ---------------------------------------------------------------------------
-;;
-;; These are the protocol's functions, imported so a caller has one namespace
-;; to require: `chat-request` shapes a turn, `chat` sends it, `respond` and
-;; `complete` run the whole turn, and `capabilities`, `tools`, and `token-usage`
-;; say what a provider can do and reports.
-
-(util/import-vars protocol/provider-id
-                  protocol/capabilities
-                  protocol/supports-tools?
-                  protocol/supports-usage?
-                  protocol/chat-request
-                  protocol/chat
-                  protocol/assistant-message
-                  protocol/tools
-                  protocol/token-usage
-                  protocol/respond
-                  protocol/complete)
-
-;; ---------------------------------------------------------------------------
-;; Message helpers (provider-neutral)
-;; ---------------------------------------------------------------------------
-
-(util/import-vars messages/has-tool-calls?
-                  messages/tool-call-id
-                  messages/tool-call-name
-                  messages/tool-call-title
-                  messages/tool-result-status)

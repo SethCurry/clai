@@ -37,7 +37,7 @@
       ;; => {:summary \"The user fixed the build ...\"
       ;;     :keep    2
       ;;     :update  {:type \"session_compaction\" ...}}"
-  (:require [clai.agent.providers :as providers]
+  (:require [clai.agent.providers.protocol :as protocol]
             [clai.events.compaction :as event-compaction]
             [clai.events.schema :as events]
             [clai.util :as util]
@@ -244,18 +244,18 @@
                   [:map [:older [:sequential :map]]]
                   [:maybe :string]]}
   [agent {:keys [previous older]}]
-  (-> (providers/complete (:client agent)
-                          {:model   (:model agent)
-                           :history (cond-> [{:role "system"
-                                              :content summarize-instruction}]
-                                      previous
-                                      (conj {:role "user"
-                                             :content (str "Summary so far:\n\n"
-                                                           previous)})
-                                      true
-                                      (conj {:role "user"
-                                             :content (str "Conversation:\n\n"
-                                                           (transcript older))}))})
+  (-> (protocol/complete (:client agent)
+                         {:model   (:model agent)
+                          :history (cond-> [{:role "system"
+                                             :content summarize-instruction}]
+                                     previous
+                                     (conj {:role "user"
+                                            :content (str "Summary so far:\n\n"
+                                                          previous)})
+                                     true
+                                     (conj {:role "user"
+                                            :content (str "Conversation:\n\n"
+                                                          (transcript older))}))})
       :content
       events/content->text
       str/trim

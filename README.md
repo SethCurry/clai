@@ -274,7 +274,7 @@ clai  [read_file] src/clai/agent/providers/openrouter.clj
       [read_file] src/clai/agent/providers/protocol.clj
       [write_file] src/clai/agent/providers/newco.clj
       [eval_clojure] (require 'clai.agent.providers.newco :reload)
-      [eval_clojure] (providers/respond client {...})
+      [eval_clojure] (protocol/respond client {...})
       ...
       The provider works; "hi" came back as "hello".
 ```
