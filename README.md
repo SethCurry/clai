@@ -365,7 +365,7 @@ A few namespace landmarks, if you are reading the code:
 | `clai.repl`                          | The in-process REPL client: `new!`, `prompt!`, `resume!`, session namespaces.   |
 | `clai.agent.core`                    | The agent: configuration, tool registries, prompt execution.                     |
 | `clai.agent.chat`                   | The chat loop: provider turns, tool rounds, streamed updates.                   |
-| `clai.agent.sessions` and siblings  | Storage operations: sessions, titles, configs, plugins, git, notes, stats.     |
+| `clai.session` and `clai.agent.*`    | Storage operations: sessions, titles, configs, plugins, git, notes, stats.     |
 | `clai.agent.providers` / `.protocol` | Provider resolution and the provider interface.                                 |
 | `clai.agent.tools.*`                 | Tool schemas, immutable registries, invocation, and the built-ins.              |
 | `clai.events.schema`                 | The event vocabulary shared by the loop, the log, the REPL and the UI.          |

@@ -9,11 +9,11 @@
   (:require [cheshire.core :as json]
             [clai.agent.configs :as configs]
             [clai.agent.core :as agent]
-            [clai.agent.sessions :as sessions]
             [clai.daemon.http.resources :as resources]
             [clai.daemon.http.response :as response]
             [clai.daemon.http.state :as state]
             [clai.daemon.nrepl :as nrepl-bridge]
+            [clai.session :as session]
             [clai.events.schema :as events]
             [clai.util :as util]
             [ring.websocket :as ws]
@@ -235,7 +235,7 @@
           (send-error! conn requestId "No matching agent configuration"))
 
         "new_session"
-        (let [{:keys [sessionId]} (sessions/new-session! (:agent state)
+        (let [{:keys [sessionId]} (session/new-session! (:agent state)
                                                       {:cwd      (some-> cwd str)
                                                        :configId (some-> configId str)})]
           (send! conn {:type      "session"
@@ -252,14 +252,14 @@
 
         "delete_session"
         (do
-          (sessions/delete-session! (:agent state) {:sessionId (str sessionId)})
+          (session/delete-session! (:agent state) {:sessionId (str sessionId)})
           (send! conn {:type      "deleted"
                        :requestId requestId
                        :sessionId (str sessionId)}))
 
         "rename_session"
         (if (and (string? sessionId) (or (nil? title) (string? title)))
-          (if-let [session (sessions/rename-session! (:agent state)
+          (if-let [session (session/rename-session! (:agent state)
                                                   {:sessionId (str sessionId)
                                                    :title     title})]
             (send-session-renamed! conn requestId session)

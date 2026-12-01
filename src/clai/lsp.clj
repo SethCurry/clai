@@ -645,14 +645,11 @@
                     (str "Failed to stop clojure-lsp: " (util/error-message e)))))))
   nil)
 
-(defonce ^:private shutdown-hook
-  ;; Kills the servers when the JVM exits, so a user who quits clai is not left
-  ;; with orphaned clojure-lsp processes.
-  (let [hook (doto (Thread. (fn [] (try (stop-all!) (catch Throwable _ nil))))
-               (.setName "clai-lsp-shutdown"))]
-    (doto (Runtime/getRuntime)
-      (.addShutdownHook hook))
-    hook))
+;; Kill every server this JVM started when it exits, so a user who quits
+;; clai is not left with orphaned clojure-lsp processes.
+(let [hook (doto (Thread. (fn [] (try (stop-all!) (catch Throwable _ nil))))
+                         (.setName "clai-lsp-shutdown"))]
+  (.addShutdownHook (Runtime/getRuntime) hook))
 
 ;; ---------------------------------------------------------------------------
 ;; Queries

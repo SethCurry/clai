@@ -16,8 +16,8 @@
       (titles/clean-title \"\\\"Fix the flaky CI build.\\\"\")
       ;; => \"Fix the flaky CI build\""
   (:require [clai.agent.providers.protocol :as protocol]
-            [clai.agent.sessions :as sessions]
             [clai.events.schema :as events]
+            [clai.session :as session]
             [clai.util :as util]
             [clojure.string :as str]
             [taoensso.telemere :as tel]))
@@ -155,7 +155,7 @@
   [agent session on-title text]
   (try
     (when-let [title (generate-title agent text)]
-      (when-let [summary (sessions/rename-session!
+      (when-let [summary (session/rename-session!
                           agent
                           {:sessionId (:sessionId session)
                            :title     title})]

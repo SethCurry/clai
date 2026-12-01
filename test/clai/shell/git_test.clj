@@ -3,6 +3,7 @@
   (:require [clai.shell.cli :as cli]
             [clai.shell.git :as git]
             [clojure.java.io :as io]
+            [clojure.string]
             [clojure.test :refer :all])
   (:import [java.io File StringWriter]
            [java.nio.file Files]

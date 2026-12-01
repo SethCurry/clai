@@ -89,9 +89,16 @@
 (deftest build!-keeps-the-definitions-of-an-existing-namespace
   (with-fresh-namespace "revisited"
     (fn [ns-sym]
-      (let [session {:sessionId "revisited"}]
+      (let [session {:sessionId "revisited"}
+            home    *ns*]
         (session/build! {:session session})
-        (eval `(do (in-ns '~ns-sym) (def kept 42)))
+        ;; The `in-ns` inside the `eval` moves the test thread into the
+        ;; session namespace; move it back so later tests are not left
+        ;; evaluating there (its `*cwd*` would shadow their bindings).
+        (try
+          (eval `(do (in-ns '~ns-sym) (def ~'kept 42)))
+          (finally
+            (in-ns (ns-name home))))
         (is (= 42 (var-get (get (ns-interns (find-ns ns-sym)) 'kept))))
         (let [ns (session/build! {:session (assoc session :cwd "/tmp")})]
           (is (= 42 (var-get (get (ns-interns ns) 'kept))))

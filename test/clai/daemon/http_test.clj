@@ -7,14 +7,14 @@
             [clai.agent.configs :as configs]
             [clai.agent.core :as agent]
             [clai.agent.git :as git]
-            [clai.agent.notes :as notes]
             [clai.agent.plugins :as plugins]
-            [clai.agent.sessions :as sessions]
             [clai.agent.stats :as stats]
             [clai.daemon.http :as http]
             [clai.daemon.http.response :as response]
             [clai.daemon.http.routing :as routing]
             [clai.daemon.http.websocket :as websocket]
+            [clai.session :as session]
+            [clai.shell.notes :as notes]
             [clai.test-support :refer [instrument quiet-logs]]
             [clojure.java.io :as io]
             [clojure.string :as str]
@@ -44,34 +44,34 @@
 (defn- with-fake-agent
   "Run `f` with the agent operations replaced by an atom-backed store."
   [store f]
-  (with-redefs [sessions/new-session!
+  (with-redefs [session/new-session!
                 (fn [_ {:keys [cwd configId]}]
                   (let [session (new-session store cwd configId)]
                     (cond-> {:sessionId (:sessionId session)}
                       configId (assoc :configId configId))))
 
-                sessions/load-session!
+                session/load-session!
                 (fn [_ {:keys [sessionId]}]
                   (get @store (str sessionId)))
 
-                sessions/list-sessions!
+                session/list-sessions!
                 (fn [_ _]
                   {:sessions (mapv #(select-keys % [:sessionId :cwd :configId])
                                    (vals @store))})
 
-                sessions/session-cwd!
+                session/session-cwd!
                 (fn [_ {:keys [sessionId]}]
                   (get-in @store [(str sessionId) :cwd]))
 
                 plugins/list-plugins!
                 (fn [_ _] {:plugins []})
 
-                sessions/delete-session!
+                session/delete-session!
                 (fn [_ {:keys [sessionId]}]
                   (swap! store dissoc (str sessionId))
                   {})
 
-                sessions/rename-session!
+                session/rename-session!
                 (fn [_ {:keys [sessionId title]}]
                   (when-let [session (get @store (str sessionId))]
                     (let [title   (when-not (str/blank? (str title))
@@ -203,7 +203,7 @@
   (let [store (atom {})]
     (with-fake-agent store
       (fn []
-        (with-redefs [sessions/list-sessions!
+        (with-redefs [session/list-sessions!
                       (fn [_ _] (throw (ex-info "database down" {})))]
           (let [handler (http/handler (state store))
                 response (handler (request :get "/api/health"))

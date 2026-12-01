@@ -5,14 +5,14 @@
   Ring response; `clai.daemon.http.routing` decides which one runs. The
   resources' conventional list/create/read/update/delete handlers are built by
   `crud-routes` in that namespace instead, from the specs it holds."
-  (:require [clai.agent.notes :as notes]
-            [clai.agent.sessions :as sessions]
-            [clai.agent.stats :as stats]
+  (:require [clai.agent.stats :as stats]
             [clai.daemon.http.request :as request]
             [clai.daemon.http.resources :as resources]
             [clai.daemon.http.response :as response]
             [clai.daemon.http.state :as state]
             [clai.daemon.namespaces :as namespaces]
+            [clai.session :as session]
+            [clai.shell.notes :as notes]
             [clai.util :as util]
             [clojure.string :as str]))
 
@@ -56,7 +56,7 @@
   [{:keys [agent request]}]
   (request/with-json-body request
     (fn [{:keys [cwd configId]}]
-      (let [{:keys [sessionId]} (sessions/new-session! agent
+      (let [{:keys [sessionId]} (session/new-session! agent
                                                     {:cwd      (some-> cwd str)
                                                      :configId (some-> configId str)})]
         (response/json-response 201 (resources/session-payload agent sessionId))))))
@@ -75,7 +75,7 @@
   {:malli/schema [:-> #'state/RouteContext #'response/Response]}
   [{:keys [agent params]}]
   (let [session-id (:sessionId params)]
-    (sessions/delete-session! agent {:sessionId session-id})
+    (session/delete-session! agent {:sessionId session-id})
     (response/json-response 200 {:deleted session-id})))
 
 (defn- with-session-cwd
@@ -86,7 +86,7 @@
                   #'response/Response]}
   [{:keys [agent params]} f]
   (let [session-id (:sessionId params)]
-    (if-let [cwd (sessions/session-cwd! agent {:sessionId session-id})]
+    (if-let [cwd (session/session-cwd! agent {:sessionId session-id})]
       (f cwd)
       (response/not-found (str "No session " session-id)))))
 

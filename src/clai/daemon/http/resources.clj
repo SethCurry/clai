@@ -9,7 +9,6 @@
             [clai.agent.core :as agent]
             [clai.agent.plugins :as plugins]
             [clai.agent.providers.ollama.prompt :as ollama-prompt]
-            [clai.agent.sessions :as sessions]
             [clai.daemon.files :as files]
             [clai.daemon.http.request :as request]
             [clai.session :as session]))
@@ -33,7 +32,7 @@
   session."
   {:malli/schema [:-> :map [:or :string :int] [:maybe :map]]}
   [agent session-id]
-  (when-let [loaded (sessions/load-session! agent {:sessionId (str session-id)})]
+  (when-let [loaded (session/load-session! agent {:sessionId (str session-id)})]
     (session/build! {:session {:sessionId (str (:sessionId loaded))
                               :cwd       (:cwd loaded)}})
     (assoc (session-summary loaded)
@@ -43,7 +42,7 @@
   "List sessions for the UI."
   {:malli/schema [:-> :map [:sequential :map]]}
   [agent]
-  (:sessions (sessions/list-sessions! agent {})))
+  (:sessions (session/list-sessions! agent {})))
 
 (defn list-agent-configs
   "List the stored agent configurations for the UI."

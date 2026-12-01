@@ -36,10 +36,10 @@
 ;; ---------------------------------------------------------------------------
 
 (deftest load-config-explicit-path
-  (let [path (write-cfg "{:model \"llama3.2\" :max-tool-rounds 3}")]
-    (let [cfg (config/load-config path)]
+  (let [path (write-cfg "{:model \"llama3.2\" :max-tool-rounds 3}")
+        cfg (config/load-config path)]
       (is (= "llama3.2" (:model cfg)))
-      (is (= 3 (:max-tool-rounds cfg))))))
+      (is (= 3 (:max-tool-rounds cfg)))))
 
 (deftest load-config-empty-file
   (let [path (write-cfg "")]
@@ -57,9 +57,9 @@
       (finally (.delete dir)))))
 
 (deftest load-config-edn-readers
-  (let [path (write-cfg "{:ollama {:host \"http://h:1\" :api-key \"k\" :timeout 99}}")]
-    (let [cfg (config/load-config path)]
-      (is (= {:host "http://h:1" :api-key "k" :timeout 99} (:ollama cfg))))))
+  (let [path (write-cfg "{:ollama {:host \"http://h:1\" :api-key \"k\" :timeout 99}}")
+        cfg (config/load-config path)]
+      (is (= {:host "http://h:1" :api-key "k" :timeout 99} (:ollama cfg)))))
 
 (deftest load-config-tools-vector
   (let [path (write-cfg "{:tools [\"read_file\" \"run_command\"]}")]

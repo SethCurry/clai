@@ -17,16 +17,16 @@
   caller as event-shaped maps from `clai.events.schema`.
 
   The storage-facing operations are functions of the agent map too, each in
-  its own namespace under `clai.agent.*`:
+  its own namespace:
 
-    * `clai.agent.sessions`   -- create, load, list, rename, resume, and
+    * `clai.session`          -- create, load, list, rename, resume, and
                                  delete sessions.
     * `clai.agent.titles`     -- automatic titles for new sessions, from
                                  their first message.
     * `clai.agent.configs`    -- stored per-session agent configurations.
     * `clai.agent.plugins`    -- the plugins installed in PostgreSQL.
     * `clai.agent.git`        -- registered git repositories and worktrees.
-    * `clai.agent.notes`      -- stored notes and their BM25 search.
+    * `clai.shell.notes`      -- stored notes and their BM25 search.
     * `clai.agent.stats`     -- usage statistics about sessions and tools.
 
   Supporting pieces the loop leans on:
@@ -64,7 +64,6 @@
             [clai.events.schema :as events]
             [clai.plugins :as plugins]
             [clai.util :as util]
-            [clojure.string :as str]
             [taoensso.telemere :as tel]))
 
 ;; ---------------------------------------------------------------------------

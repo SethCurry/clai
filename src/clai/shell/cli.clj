@@ -41,7 +41,7 @@
   (:refer-clojure :exclude [run!])
   (:require [clojure.java.io :as io]
             [clojure.string :as str])
-  (:import [java.io ByteArrayOutputStream File InputStream OutputStream]
+  (:import [java.io ByteArrayOutputStream InputStream OutputStream]
            [java.nio.charset StandardCharsets]
            [java.util.concurrent TimeUnit]))
 

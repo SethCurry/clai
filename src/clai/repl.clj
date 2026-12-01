@@ -33,7 +33,6 @@
   (new!))` drives a different agent."
   (:require [clai.agent.core :as agent]
             [clai.agent.providers.ollama.prompt :as ollama-prompt]
-            [clai.agent.sessions :as sessions]
             [clai.events.schema :as events]
             [clai.plugins :as plugins]
             [clai.session :as session]
@@ -231,7 +230,7 @@
 (defn- latest-session
   "The most recently created session reported by the agent, or nil."
   [agent]
-  (let [{:keys [sessions]} (sessions/list-sessions! agent {})]
+  (let [{:keys [sessions]} (session/list-sessions! agent {})]
     (last (sort-by #(str (:createdAt %)) sessions))))
 
 (def NewSessionOpts
@@ -255,7 +254,7 @@
    (let [opts    (if (string? opts) {:cwd opts} opts)
          agent   (connect!)
          cwd     (or (:cwd opts) (str (System/getProperty "user.dir")))
-         session (assoc (sessions/new-session! agent {:cwd cwd}) :cwd cwd)]
+         session (assoc (session/new-session! agent {:cwd cwd}) :cwd cwd)]
      (select-session! session))))
 
 (def ResumeOpts
@@ -289,7 +288,7 @@
          summary (when-not chosen (latest-session agent))
          id      (or chosen (:sessionId summary))]
      (if-let [session (when id
-                        (sessions/load-session!
+                        (session/load-session!
                          agent
                          (cond-> {:sessionId (str id)}
                            (some? (:cwd opts)) (assoc :cwd (str (:cwd opts))))))]
@@ -300,7 +299,7 @@
                      (:cwd summary)
                      (str (System/getProperty "user.dir")))]
          (select-session!
-          (assoc (sessions/new-session! agent {:cwd cwd}) :cwd cwd)))))))
+          (assoc (session/new-session! agent {:cwd cwd}) :cwd cwd)))))))
 
 (defn history!
   "Print the history of the current session.
@@ -320,7 +319,7 @@
      (when (nil? id)
        (throw (ex-info "No current session; call (new!) or (resume! ...) first."
                        {:clai/no-session true})))
-     (when-let [session (sessions/load-session!
+     (when-let [session (session/load-session!
                          agent
                          (cond-> {:sessionId (str id)}
                            (some? (:cwd opts)) (assoc :cwd (str (:cwd opts)))))]

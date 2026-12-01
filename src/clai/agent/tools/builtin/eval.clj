@@ -153,6 +153,17 @@
           (.flush pw)
           {:printed (str sw) :error e})))))
 
+(defn- resolve-eval-namespace
+  "The namespace object `args` and `ctx` evaluate in, or a Throwable naming the
+  problem when it cannot be resolved (an unknown `namespace` argument, for
+  example), so [[eval-clojure-fn]] can report it as text like any other
+  error."
+  [args ctx]
+  (try
+    (eval-namespace args ctx)
+    (catch Throwable e
+      e)))
+
 (defn- root-cause
   "The innermost cause of `error`, which is where the real message of a wrapped
   exception such as the compiler's lives."
@@ -217,10 +228,10 @@
                   [:maybe [:map]] :string]}
   [{:keys [code namespace]} ctx]
   (binding [*context* ctx]
-    (let [{:keys [printed value error]} (evaluate (str code)
-                                                  (eval-namespace
-                                                   {:namespace namespace}
-                                                   ctx))
+    (let [target (resolve-eval-namespace {:namespace namespace} ctx)
+          {:keys [printed value error]} (if (instance? Throwable target)
+                                        {:printed "" :error target}
+                                        (evaluate (str code) target))
           result (if error (error-text error) (value-text value))]
       (truncate-result
        (str (when-not (str/blank? printed)

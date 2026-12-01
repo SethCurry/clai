@@ -12,3 +12,7 @@ Make sure that your Clojure is idiomatic and composable in pipes so that
 its nice for a user to use from the REPL.
 
 Never re-declare variables from other packages. Just import them and use them.
+
+## Layout
+
+Files meant to be used interactively in Clojure from a REPL go into ./src/clai/shell
