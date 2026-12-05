@@ -1,7 +1,7 @@
-(ns clai.lsp-test
+(ns clai.lib.lsp-test
   "Tests for the parts of the `clojure-lsp` client that do not need a running
   server: project roots, URI conversion, and executable resolution."
-  (:require [clai.lsp :as lsp]
+  (:require [clai.lib.lsp :as lsp]
             [clai.test-support :refer [quiet-logs]]
             [clojure.java.io :as io]
             [clojure.string :as str]

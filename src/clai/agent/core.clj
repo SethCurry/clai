@@ -25,7 +25,7 @@
                                  their first message.
     * `clai.agent.configs`    -- stored per-session agent configurations.
     * `clai.agent.plugins`    -- the plugins installed in PostgreSQL.
-    * `clai.agent.git`        -- registered git repositories and worktrees.
+    * `clai.lib.git`          -- registered git repositories and worktrees.
     * `clai.shell.notes`      -- stored notes and their BM25 search.
     * `clai.agent.stats`     -- usage statistics about sessions and tools.
 

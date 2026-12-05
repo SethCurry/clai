@@ -7,7 +7,7 @@
   named by `CLOJURE_LSP_BIN` -- and are skipped when there is none, because a
   checkout without clojure-lsp should still be able to run the suite."
   (:require [clai.agent.tools.builtin.lsp :as builtin-lsp]
-            [clai.lsp :as lsp]
+            [clai.lib.lsp :as lsp]
             [clai.test-support :refer [quiet-logs]]
             [clojure.java.io :as io]
             [clojure.string :as str]

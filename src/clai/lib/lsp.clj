@@ -1,4 +1,4 @@
-(ns clai.lsp
+(ns clai.lib.lsp
   "A small client for `clojure-lsp`, speaking LSP over stdio.
 
   `clojure-lsp` analyzes a Clojure project once and then answers navigation
@@ -21,7 +21,7 @@
 
   ## Example
 
-      (require '[clai.lsp :as lsp])
+      (require '[clai.lib.lsp :as lsp])
 
       (def server (lsp/server-for \"/path/to/project\" nil))
       (lsp/hover server (lsp/path->uri \"/path/to/project/src/x.clj\")

@@ -7,7 +7,6 @@
   share one builder, [[crud-routes]], and their per-resource differences live
   in the specs below it."
   (:require [clai.agent.configs :as configs]
-            [clai.agent.git :as git]
             [clai.agent.plugins :as plugins]
             [clai.daemon.http.authentication :as authentication]
             [clai.daemon.http.handlers :as handlers]
@@ -17,6 +16,7 @@
             [clai.daemon.http.state :as state]
             [clai.daemon.http.static :as static]
             [clai.daemon.http.websocket :as websocket]
+            [clai.lib.git :as git]
             [clai.shell.notes :as notes]
             [clojure.string :as str]
             [ring.util.codec :as codec]

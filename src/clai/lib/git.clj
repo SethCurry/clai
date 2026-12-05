@@ -1,4 +1,4 @@
-(ns clai.agent.git
+(ns clai.lib.git
   "Operations on the registered git repositories and worktrees.
 
   Each operation takes the agent map from `clai.agent.core/make-agent` first

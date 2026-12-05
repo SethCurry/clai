@@ -8,7 +8,7 @@
   line is meant. `clojure-lsp` already knows the answer -- it analyzes the
   project once and then answers navigation questions in milliseconds -- so
   these tools hand it the questions instead. The server is shared per project
-  and kept alive by `clai.lsp`, so the expensive analysis is paid once per
+  and kept alive by `clai.lib.lsp`, so the expensive analysis is paid once per
   session, not once per question.
 
   Every tool accepts either a `symbol` name (`\"clai.util/error-message\"` or
@@ -17,7 +17,7 @@
   at code it just read with `read_file` without computing byte offsets."
   (:require [clai.agent.tools.builtin.common :as common]
             [clai.agent.tools.schema :as schema]
-            [clai.lsp :as lsp]
+            [clai.lib.lsp :as lsp]
             [clojure.java.io :as io]
             [clojure.string :as str])
   (:import [java.io File]))
