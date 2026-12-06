@@ -21,21 +21,21 @@
       (disconnect!)                      ; drop the in-process agent reference
 
   Every session gets its own namespace, `sessions.<session-id>`, built by
-  `clai.session/build!` (see that namespace). [[new!]] and [[resume!]] create
-  or reuse it and move the REPL into it with `in-ns`, so the prompt and the
-  agent's `eval_clojure` calls evaluate in the same namespace. It also gets
-  its own `current-session` and `*cwd*` Vars, so returning to it keeps the
-  helpers pointed at its session and its shell commands pointed at its working
-  directory.
+  `clai.postgres.sessions/build!` (see that namespace). [[new!]] and
+  [[resume!]] create or reuse it and move the REPL into it with `in-ns`, so the
+  prompt and the agent's `eval_clojure` calls evaluate in the same namespace.
+  It also gets its own `current-session` and `*cwd*` Vars, so returning to it
+  keeps the helpers pointed at its session and its shell commands pointed at
+  its working directory.
 
   [[current-session]] and [[current-agent]] are vars rather than atoms so a
   REPL can rebind or redefine them: `(with-redefs [current-agent my-agent]
   (new!))` drives a different agent."
   (:require [clai.agent.core :as agent]
-            [clai.agent.providers.ollama.prompt :as ollama-prompt]
+            [clai.providers.ollama.prompt :as ollama-prompt]
             [clai.events.schema :as events]
-            [clai.plugins :as plugins]
-            [clai.session :as session]
+            [clai.postgres.plugins :as plugins]
+            [clai.postgres.sessions :as session]
             [clojure.java.shell :as shell]
             [clojure.string :as str]))
 
@@ -213,10 +213,10 @@
 (defn- select-session!
   "Make `session` current and move the REPL into the namespace built for it.
 
-  `clai.session/build!` creates or updates `sessions.<id>`; `*ns*` is then
-  switched there with `in-ns`, so the prompt and subsequent evaluations run in
-  the session's namespace -- the same namespace the agent's `eval_clojure`
-  evaluates in."
+  `clai.postgres.sessions/build!` creates or updates `sessions.<id>`;
+  `*ns*` is then switched there with `in-ns`, so the prompt and subsequent
+  evaluations run in the session's namespace -- the same namespace the agent's
+  `eval_clojure` evaluates in."
   [session]
   (alter-var-root #'current-session (constantly session))
   (let [ns (session/build! {:session session})]

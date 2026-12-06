@@ -30,11 +30,11 @@ clai (one JVM)
 │   └── nREPL bridge ── the REPL panel and `clai shell` evaluate through it
 ├── clai.agent.core ── the agent map, its tools, prompt execution
 │   ├── chat ── the chat loop: provider turns, tool calls
-│   ├── sessions / titles / configs / plugins / git / notes / stats ── operations
-│   ├── providers ── Ollama, OpenRouter
-│   ├── tools/builtin ── files, shell, notes, lsp, sub-agents
-│   │   └── eval_clojure ── evaluates in this same JVM
-│   └── postgres ── sessions, event log, notes, plugins, stats
+│   ├── titles / configs / stats ── agent-level operations
+│   └── tools/builtin ── files, shell, notes, lsp, sub-agents
+│       └── eval_clojure ── evaluates in this same JVM
+├── clai.postgres ── sessions, event log, notes, plugins, users, stats
+├── clai.providers ── model name to client: Ollama, OpenRouter
 └── clai.repl ── new!, prompt!, resume!: the agent driven from a REPL
 ```
 

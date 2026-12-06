@@ -3,7 +3,7 @@
   session history, and how a client replays it.
 
   A session's history is an append-only event log (see
-  `clai.daemon.postgres.sessions`). Compacting never rewrites that log: it
+  `clai.postgres.sessions`). Compacting never rewrites that log: it
   appends one `compaction` event (see `clai.events.schema/CompactionEvent`)
   saying that every earlier event is summarized by its `:summary`, except the
   last `:keep` messages. Reading the session back therefore keeps the system

@@ -4,7 +4,7 @@
   (:require [clai.agent.tools.builtin.eval :as eval]
             [clai.agent.tools.registry :as registry]
             [clai.agent.tools.schema :as schema]
-            [clai.daemon.postgres.sessions :as sessions]
+            [clai.postgres.sessions :as sessions]
             [clai.home.core :as home]
             [clai.test-support :refer [instrument memory-session-store
                                        quiet-logs]]

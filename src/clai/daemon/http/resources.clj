@@ -7,11 +7,11 @@
   sees the same session summary and file listing whichever transport asked."
   (:require [clai.agent.configs :as configs]
             [clai.agent.core :as agent]
-            [clai.agent.plugins :as plugins]
-            [clai.agent.providers.ollama.prompt :as ollama-prompt]
+            [clai.providers.ollama.prompt :as ollama-prompt]
             [clai.daemon.files :as files]
             [clai.daemon.http.request :as request]
-            [clai.session :as session]))
+            [clai.postgres.plugins :as plugins]
+            [clai.postgres.sessions :as session]))
 
 ;; ---------------------------------------------------------------------------
 ;; Session helpers

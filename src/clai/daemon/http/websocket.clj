@@ -13,7 +13,7 @@
             [clai.daemon.http.response :as response]
             [clai.daemon.http.state :as state]
             [clai.daemon.nrepl :as nrepl-bridge]
-            [clai.session :as session]
+            [clai.postgres.sessions :as session]
             [clai.events.schema :as events]
             [clai.util :as util]
             [ring.websocket :as ws]

@@ -2,7 +2,7 @@
   "The conversation loop: driving a session's history to a final reply.
 
   [[run-agent-loop]] sends the session's history to the provider that serves
-  the agent's model (`clai.agent.providers.protocol/respond`), executes any
+  the agent's model (`clai.providers.protocol/respond`), executes any
   tool calls the model requests against the agent's tool registry
   (`clai.agent.tools.invoke`), appends the results, and chats again -- until
   the model replies with a plain message or the configured tool-round cap is
@@ -14,11 +14,11 @@
   history, compacted first when it has grown past the agent's
   `:compact-after-tokens` budget (see `clai.agent.compaction`)."
   (:require [clai.agent.compaction :as compaction]
-            [clai.agent.providers.messages :as messages]
-            [clai.agent.providers.protocol :as protocol]
+            [clai.providers.messages :as messages]
+            [clai.providers.protocol :as protocol]
             [clai.agent.tools.invoke :as tool-invoke]
             [clai.agent.tools.registry :as tools-registry]
-            [clai.daemon.postgres.sessions :as sessions]
+            [clai.postgres.sessions :as sessions]
             [clai.events.schema :as events]
             [clai.plugins :as plugins]
             [clai.util :as util]

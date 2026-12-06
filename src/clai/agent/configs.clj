@@ -3,14 +3,14 @@
 
   An agent configuration is a stored set of per-session overrides: model (and
   so provider), system prompt, tool-round cap, chat options, response format,
-  tool list, and active plugins. See `clai.daemon.postgres.configs` for the
+  tool list, and active plugins. See `clai.postgres.configs` for the
   rows and `clai.agent.core/make-agent` for how a session's selected
   configuration is applied.
 
   Each operation takes the agent map from `clai.agent.core/make-agent` first
   and an options map second -- the shape the daemon's HTTP layer and the REPL
   dispatch on."
-  (:require [clai.daemon.postgres.configs :as store]
+  (:require [clai.postgres.configs :as store]
             [clai.util]
             [clojure.string :as str]
             [taoensso.telemere :as tel]))

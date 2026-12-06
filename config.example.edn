@@ -69,7 +69,7 @@
  ;; docker-compose.yml). :url may be used instead of :host/:port/:database for
  ;; a full JDBC URL; its credentials replace the user/password defaults. The
  ;; agent connects lazily and applies schema/schema.sql on the first session
- ;; operation; call clai.daemon.postgres/ensure-schema! to fail fast at startup
+ ;; operation; call clai.postgres.core/ensure-schema! to fail fast at startup
  ;; instead.
  :postgres       {:host     "localhost"
                   :port     5432
@@ -121,8 +121,6 @@
  ;; Which installed plugins are active for the agent's sessions. Plugin names
  ;; (or database ids) are accepted. Omit the key to run every enabled plugin;
  ;; set it to [] to disable plugins. A session's agent configuration can
- ;; override this list. Installing the bundled `proxmox` plugin also gives
- ;; session namespaces a `pve` alias of `clai-plugin-proxmox.pve`; see
- ;; doc/plugins.md.
- ;; :plugins     ["todays-date" "proxmox"]
+ ;; override this list.
+ ;; :plugins     ["example"]
  }

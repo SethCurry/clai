@@ -4,10 +4,10 @@
   Each operation takes the agent map from `clai.agent.core/make-agent` first
   and an options map second -- the shape the daemon's HTTP layer and the REPL
   dispatch on. Repositories and worktrees are stored by
-  `clai.daemon.postgres.git`; these operations are pure storage views, so
+  `clai.postgres.git`; these operations are pure storage views, so
   the git work itself stays with the tools that operate on checked-out
   directories."
-  (:require [clai.daemon.postgres.git :as store]
+  (:require [clai.postgres.git :as store]
             [clai.util]
             [clojure.string :as str]
             [taoensso.telemere :as tel]))

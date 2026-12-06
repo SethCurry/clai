@@ -40,7 +40,6 @@ a live agent you can talk to without the web UI.
 
 ```sh
 lein uberjar             # standalone jar
-lein plugin-jar          # build the example today's-date plugin jar
 ```
 
 The uberjar profile lists the dependency namespaces that generate classes

@@ -1,6 +1,6 @@
 (ns clai.agent.tools.builtin.subagent-test
   "Tests for the built-in `spawn_agent` tool."
-  (:require [clai.agent.providers.ollama :as ollama]
+  (:require [clai.providers.ollama :as ollama]
             [clai.agent.tools.builtin :as builtin]
             [clai.agent.tools.builtin.subagent :as subagent]
             [clai.agent.tools.registry :as registry]

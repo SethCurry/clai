@@ -3,7 +3,7 @@
   deciding what a compaction keeps, and summarizing the rest with the session's
   own model."
   (:require [clai.agent.compaction :as compaction]
-            [clai.agent.providers.protocol :as protocol]
+            [clai.providers.protocol :as protocol]
             [clai.events.compaction :as event-compaction]
             [clai.test-support :refer [instrument quiet-logs]]
             [clojure.string :as str]
@@ -61,7 +61,7 @@
 (defn- compacted
   "The history a session reads back after `result`: the summary appended to
   the session's system prompt, then the messages the compaction kept verbatim
-  (which is what `clai.daemon.postgres.sessions` reconstructs)."
+  (which is what `clai.postgres.sessions` reconstructs)."
   [history result]
   (let [[systems messages] (split-with #(= "system" (:role %)) history)]
     (into (event-compaction/append-summary systems (:summary result))

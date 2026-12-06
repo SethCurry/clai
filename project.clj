@@ -16,53 +16,16 @@
                  [ring/ring-jetty-adapter "1.15.4"]
                  [hiccup/hiccup "2.0.0"]
                  [com.datomic/local "1.0.301"]]
-  ;; `schema/` holds the canonical storage DDL, which `clai.daemon.postgres`
+  ;; `schema/` holds the canonical storage DDL, which `clai.postgres.core`
   ;; loads from the classpath at runtime (and the uberjar must carry).
   :resource-paths ["resources" "schema"]
   :target-path "target/%s"
   :repl-options {:init-ns user}
-  ;; Build the plugin jars with `lein plugin-jar`. Plugin sources live under
-  ;; `src/` so the main project can also load and test them directly; each
-  ;; profile packages only its own plugin's namespaces into a target path of
-  ;; its own.
-  ;;
-  ;; `:auto-clean` is off because `lein jar` cleans the *parent* of the base
-  ;; project's `target/%s` -- the shared `target/` -- and would delete the jar
-  ;; another profile just wrote (and the uberjar). Run `lein clean` when a
-  ;; plugin stops defining a namespace, so its classes leave the jar.
-  :aliases {"plugin-jar"          ["do"
-                                    ["with-profile" "plugin-todays-date" "jar"]
-                                    ["with-profile" "plugin-proxmox" "jar"]]
-            "plugin-jar-date"     ["with-profile" "plugin-todays-date" "jar"]
-            "plugin-jar-proxmox"  ["with-profile" "plugin-proxmox" "jar"]}
   :profiles
   {;; `:main` lives in the dev and uberjar profiles so plugin-only builds do
    ;; not implicitly AOT-compile and package `clai.core`.
    :dev
    {:main clai.core}
-
-   :plugin-todays-date
-   {:auto-clean false
-    :target-path "target/plugin/todays-date"
-    :resource-paths ^:replace []
-    :aot [clai-plugin-todays-date.plugin]
-    :jar-name "clai-plugin-todays-date.jar"
-    ;; The source path is the project's `src/`, but only the plugin's own
-    ;; namespaces belong in the plugin jar.
-    :jar-exclusions [#"^(?!clai_plugin_todays_date/).*$"]}
-
-   ;; The Proxmox plugin ships three namespaces -- the entry namespace, the
-   ;; `pvesh` shims, and their SSH transport -- and reaches the rest of `clai`
-   ;; through the parent class loader, so it needs no shaded dependencies.
-   :plugin-proxmox
-   {:auto-clean false
-    :target-path "target/plugin/proxmox"
-    :resource-paths ^:replace []
-    :aot [clai-plugin-proxmox.plugin
-          clai-plugin-proxmox.pve
-          clai-plugin-proxmox.ssh]
-    :jar-name "clai-plugin-proxmox.jar"
-    :jar-exclusions [#"^(?!clai_plugin_proxmox/).*$"]}
 
    :uberjar
    {:main clai.core

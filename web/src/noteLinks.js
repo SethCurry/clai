@@ -1,7 +1,7 @@
 /**
  * The wiki-link syntax notes use to point at each other: another note's title
  * in double square brackets, as in `[[BM25 ranking]]`. The storage layer parses
- * the same syntax out of a note's Markdown (`clai.daemon.postgres.notes`), so
+ * the same syntax out of a note's Markdown (`clai.postgres.notes`), so
  * this module is the browser's half of that rule.
  */
 

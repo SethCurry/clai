@@ -5,7 +5,7 @@
   Ring handler; every WebSocket connection closes over that same map.
   [[RouteContext]] is what one route handler receives, built by
   `clai.daemon.http.routing/dispatch` from the state and the request."
-  (:require [clai.daemon.postgres.users :as users])
+  (:require [clai.postgres.users :as users])
   (:import [java.io File]))
 
 ;; ---------------------------------------------------------------------------
@@ -24,7 +24,7 @@
 (def State
   "Shared server state passed to the Ring handler.
 
-  `:auth` holds the authentication operations (`clai.daemon.postgres.users`),
+  `:auth` holds the authentication operations (`clai.postgres.users`),
   bound to the daemon's database client."
   [:map
    [:agent :map]

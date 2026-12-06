@@ -5,17 +5,15 @@
   (:require [clai.agent.compaction :as compaction]
             [clai.agent.configs :as configs]
             [clai.agent.core :as agent]
-            [clai.agent.plugins :as agent-plugins]
-            [clai.agent.providers.ollama :as ollama]
-            [clai.agent.providers.openrouter :as openrouter]
+            [clai.providers.ollama :as ollama]
+            [clai.providers.openrouter :as openrouter]
             [clai.agent.titles :as titles]
-            [clai.daemon.postgres.configs :as agent-configs]
-            [clai.daemon.postgres.sessions :as sessions]
+            [clai.postgres.configs :as agent-configs]
+            [clai.postgres.sessions :as sessions]
             [clai.events.compaction :as event-compaction]
             [clai.events.schema :as events]
             [clai.plugins :as plugins]
-            [clai.session :as session]
-            [clai.daemon.postgres.plugins :as plugins-store]
+            [clai.postgres.plugins :as plugins-store]
             [clai.test-support :refer [quiet-logs instrument memory-session-store]]
             [clojure.string :as str]
             [clojure.test :refer :all]
@@ -110,7 +108,7 @@
       (let [handler (agent/make-agent {:cfg    {}
                                        :client test-client
                                        :model  "stub-model"})
-            {:keys [sessionId]} (session/new-session! handler {:cwd      "/tmp"
+            {:keys [sessionId]} (sessions/new-session! handler {:cwd      "/tmp"
                                                               :configId "42"})
             resp (prompt! handler sessionId "ping" updates)]
         (is (= {:stopReason "end_turn"} resp))
@@ -167,7 +165,7 @@
   (run-with-stubbed-ollama
    "pong"
    (fn [handler requests updates]
-     (let [{:keys [sessionId]} (session/new-session! handler {:cwd "/tmp"})
+     (let [{:keys [sessionId]} (sessions/new-session! handler {:cwd "/tmp"})
            resp                (prompt! handler sessionId
                                         [{:type "text" :content "ping"}]
                                         updates)]
@@ -217,7 +215,7 @@
      (let [handler (agent/make-agent {:cfg    {:compact-after-tokens 1000}
                                       :client test-client
                                       :model  "stub-model"})
-           {:keys [sessionId]} (session/new-session! handler {:cwd "/tmp"})
+           {:keys [sessionId]} (sessions/new-session! handler {:cwd "/tmp"})
            updates (atom [])]
        ;; The first prompt alone is over the budget, but it is also the only
        ;; message there is: there is nothing older to summarize yet.
@@ -294,7 +292,7 @@
                                        :client        test-client
                                        :model         "stub-model"
                                        :tool-registry [echo]})
-            {:keys [sessionId]} (session/new-session! handler {:cwd "/tmp"})
+            {:keys [sessionId]} (sessions/new-session! handler {:cwd "/tmp"})
             updates (atom [])
             prompt3 (str "please echo this: " (apply str (repeat 5000 "y")))]
         (prompt! handler sessionId (apply str (repeat 5000 "x")) updates)
@@ -330,7 +328,7 @@
        (let [handler (agent/make-agent {:cfg    {:compact-after-tokens 1000}
                                         :client test-client
                                         :model  "stub-model"})
-             {:keys [sessionId]} (session/new-session! handler {:cwd      "/tmp"
+             {:keys [sessionId]} (sessions/new-session! handler {:cwd      "/tmp"
                                                               :configId "7"})
              updates (atom [])]
          (prompt! handler sessionId (apply str (repeat 5000 "x")) updates)
@@ -364,7 +362,7 @@
        {:cfg {:system-prompt "daemon prompt"}}
        (fn [handler requests updates]
          (let [{:keys [sessionId configId]}
-               (session/new-session! handler {:cwd "/tmp" :configId "42"})]
+               (sessions/new-session! handler {:cwd "/tmp" :configId "42"})]
            (is (= "42" configId)
                "the session records the selected configuration")
            (is (= [{:role "system" :content "config prompt"}]
@@ -397,7 +395,7 @@
                              {:cfg {:system-prompt "base"}}
                              (fn [handler _requests _updates]
                                (let [{:keys [sessionId]}
-                                     (session/new-session!
+                                     (sessions/new-session!
                                       handler
                                       {:cwd      "/tmp"
                                        :configId (:configId config)})]
@@ -436,7 +434,7 @@
                      {}
                      (fn [handler _requests updates]
                        (let [{:keys [sessionId]}
-                             (session/new-session!
+                             (sessions/new-session!
                               handler
                               {:cwd "/tmp" :configId (:configId config)})]
                          (prompt! handler sessionId "ping" updates)
@@ -453,7 +451,7 @@
   (with-redefs [agent-configs/load-config (constantly nil)]
     (is (thrown-with-msg? clojure.lang.ExceptionInfo
                           #"No agent configuration 99"
-                          (session/new-session! {:postgres ::postgres}
+                          (sessions/new-session! {:postgres ::postgres}
                                               {:configId "99"})))))
 
 (deftest agent-configurations-can-be-listed-and-loaded
@@ -509,30 +507,31 @@
                  :priority       100}
         reloads (atom [])]
     (with-redefs [plugins-store/create-plugin (fn [client plugin]
-                                                (is (= ::postgres client))
-                                                (assoc plugin :pluginId "7"))
-                  plugins-store/update-plugin (fn [_ plugin-id plugin]
-                                                (when (= "7" plugin-id)
-                                                  row))
+                                                 (is (= ::postgres client))
+                                                 (assoc plugin :pluginId "7"))
+                  plugins-store/update-plugin (fn [_ plugin-id _plugin]
+                                                 (when (= "7" plugin-id)
+                                                   row))
                   plugins-store/delete-plugin (fn [_ plugin-id]
-                                                (= "7" plugin-id))
-                  plugins/load-configured!   (fn [client]
-                                               (swap! reloads conj client)
-                                               {:loaded ["audit"] :failed []})]
-      (let [created (agent-plugins/create-plugin! handler
-                                          (dissoc row :pluginId))]
+                                                 (= "7" plugin-id))
+                  plugins-store/load-configured! (fn [client]
+                                                    (swap! reloads conj client)
+                                                    {:loaded ["audit"]
+                                                     :failed []})]
+      (let [created (plugins-store/create-plugin! handler
+                                                  (dissoc row :pluginId))]
         (is (= "7" (:pluginId created)))
         (is (false? (:loaded created))
             "the plugin is not registered until the loader runs")
         (is (= [::postgres] @reloads)))
 
-      (is (= "audit" (:name (agent-plugins/update-plugin! handler row))))
-      (is (true? (agent-plugins/delete-plugin! handler {:pluginId "7"})))
-      (is (nil? (agent-plugins/update-plugin! handler {:pluginId "99"
-                                               :name     "missing"
-                                               :jarPath  "/tmp/x.jar"
-                                               :entryNamespace "x.y"})))
-      (is (false? (agent-plugins/delete-plugin! handler {:pluginId "99"})))
+      (is (= "audit" (:name (plugins-store/update-plugin! handler row))))
+      (is (true? (plugins-store/delete-plugin! handler {:pluginId "7"})))
+      (is (nil? (plugins-store/update-plugin! handler {:pluginId "99"
+                                                       :name     "missing"
+                                                       :jarPath  "/tmp/x.jar"
+                                                       :entryNamespace "x.y"})))
+      (is (false? (plugins-store/delete-plugin! handler {:pluginId "99"})))
       (is (= [::postgres ::postgres ::postgres] @reloads)
           "creates, updates, and deletes reload; failed lookups do not"))))
 
@@ -545,7 +544,7 @@
        "pong"
        {:cfg {:system-prompt "base prompt"}}
        (fn [handler requests updates]
-         (let [{:keys [sessionId]} (session/new-session! handler {:cwd (.getPath dir)})]
+         (let [{:keys [sessionId]} (sessions/new-session! handler {:cwd (.getPath dir)})]
            (is (= [{:role "system" :content "base prompt\n\nProject rules."}]
                   (take 1 (:history (sessions/load-session test-client
                                                        sessionId))))
@@ -566,7 +565,7 @@
       (run-with-stubbed-ollama
        "pong"
        (fn [handler requests updates]
-         (let [{:keys [sessionId]} (session/new-session! handler {:cwd (.getPath dir)})]
+         (let [{:keys [sessionId]} (sessions/new-session! handler {:cwd (.getPath dir)})]
            (is (= [{:role "system" :content "Only project rules."}]
                   (take 1 (:history (sessions/load-session test-client
                                                        sessionId)))))
@@ -585,7 +584,7 @@
       (run-with-stubbed-ollama
        "pong"
        (fn [handler _requests updates]
-         (let [{:keys [sessionId]} (session/new-session! handler {:cwd (.getPath dir)})]
+         (let [{:keys [sessionId]} (sessions/new-session! handler {:cwd (.getPath dir)})]
            (prompt! handler sessionId "ping" updates)
            (is (= [{:role "user" :content "ping"}]
                   (take 1 (:history (sessions/load-session test-client
@@ -599,7 +598,7 @@
   (run-with-stubbed-ollama
    {:content "pong" :thinking "let me think about this"}
    (fn [handler _requests updates]
-     (let [{:keys [sessionId]} (session/new-session! handler {:cwd "/tmp"})
+     (let [{:keys [sessionId]} (sessions/new-session! handler {:cwd "/tmp"})
            resp                (prompt! handler sessionId "ping" updates)]
        (is (= {:stopReason "end_turn"} resp))
        (is (= ["agent_thought" "agent_message"]
@@ -629,7 +628,7 @@
       (let [handler (agent/make-agent {:cfg    {}
                                        :client test-client
                                        :model  "stub-model"})
-            {:keys [sessionId]} (session/new-session! handler {:cwd "/tmp"})]
+            {:keys [sessionId]} (sessions/new-session! handler {:cwd "/tmp"})]
         (agent/run-prompt! handler
                            {:sessionId sessionId
                             :prompt    "the build keeps flaking on CI"
@@ -676,7 +675,7 @@
                                        :client test-client
                                        :model  "stub-model"})]
         (testing "a second prompt does not rename the session"
-          (let [{:keys [sessionId]} (session/new-session! handler {:cwd "/tmp"})
+          (let [{:keys [sessionId]} (sessions/new-session! handler {:cwd "/tmp"})
                 prompt-session! (fn [text]
                                   (agent/run-prompt!
                                    handler
@@ -693,7 +692,7 @@
 
         (testing "a session created with a title keeps it"
           (reset! requests [])
-          (let [{:keys [sessionId]} (session/new-session! handler
+          (let [{:keys [sessionId]} (sessions/new-session! handler
                                                         {:cwd   "/tmp"
                                                          :title "Already named"})]
             (agent/run-prompt! handler
@@ -709,7 +708,7 @@
   (run-with-stubbed-ollama
    "pong"
    (fn [handler requests updates]
-     (let [{:keys [sessionId]} (session/new-session! handler {:cwd "/tmp"})]
+     (let [{:keys [sessionId]} (sessions/new-session! handler {:cwd "/tmp"})]
        (prompt! handler sessionId "first" updates)
        (prompt! handler sessionId "second" updates)
        (is (= [{:role "user" :content "first"}
@@ -750,7 +749,7 @@
                                          :client        test-client
                                          :model         "stub-model"
                                          :tool-registry [echo other]})
-            {:keys [sessionId]} (session/new-session! handler {:cwd "/tmp"})
+            {:keys [sessionId]} (sessions/new-session! handler {:cwd "/tmp"})
             resp (prompt! handler sessionId "ping" updates)]
         (is (= {:stopReason "end_turn"} resp))
         (is (= 2 (count @requests)))
@@ -800,7 +799,7 @@
                                          :client        test-client
                                          :model         "stub-model"
                                          :tool-registry [chatter]})
-            {:keys [sessionId]} (session/new-session! handler {:cwd "/tmp"})]
+            {:keys [sessionId]} (sessions/new-session! handler {:cwd "/tmp"})]
         (is (= {:stopReason "end_turn"}
                (prompt! handler sessionId "ping" updates)))
         (let [tool-updates (->> @updates
@@ -832,7 +831,7 @@
       (run-with-stubbed-ollama
        "done"
        (fn [handler requests updates]
-         (let [{:keys [sessionId]} (session/new-session! handler {:cwd (.getPath dir)})]
+         (let [{:keys [sessionId]} (sessions/new-session! handler {:cwd (.getPath dir)})]
            (prompt! handler sessionId
                     [{:type "resource_link"
                       :name "notes.txt"

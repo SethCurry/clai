@@ -4,8 +4,8 @@
   Each operation takes the agent map from `clai.agent.core/make-agent` first
   and an options map second -- the shape the daemon's HTTP layer and the REPL
   dispatch on. Notes, their links, and their BM25 search are stored and
-  resolved by `clai.daemon.postgres.notes`."
-  (:require [clai.daemon.postgres.notes :as store]
+  resolved by `clai.postgres.notes`."
+  (:require [clai.postgres.notes :as store]
             [clai.util]
             [clojure.string :as str]
             [taoensso.telemere :as tel]))

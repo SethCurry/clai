@@ -4,8 +4,8 @@
   The config file is plain EDN (https://github.com/edn-format/edn) and may
   contain any subset of the recognized keys; anything omitted falls back to
   the usual environment variables / defaults documented in this namespace,
-  `clai.agent.providers.ollama`, `clai.agent.providers.openrouter`, and
-  `clai.daemon.postgres`.
+  `clai.providers.ollama`, `clai.providers.openrouter`, and
+  `clai.postgres.core`.
 
   ## Recognized keys
 
@@ -38,7 +38,7 @@
                         :project  \"my-project\" ; default for new tasks
                         :type     \"Task\"}
        :tools          [\"read_file\" \"write_file\" ...]
-       :plugins        [\"todays-date\" ...]}
+       :plugins        [\"example\" ...]}
 
   `:openproject` configures the OpenProject work-package tools. `:url` (or
   `:base-url`) is the instance root or its `/api/v3` API root. Authenticate
@@ -51,7 +51,7 @@
   ## Models and providers
 
   `clai` can talk to more than one LLM provider; the model name selects the
-  provider (see `clai.agent.providers/model-spec`):
+  provider (see `clai.providers.core/model-spec`):
 
   * `\"openrouter:anthropic/claude-sonnet-4\"` -- the `openrouter:` prefix pins
     OpenRouter and the rest is the model id;
@@ -85,11 +85,11 @@
   If none of these exist, an empty map is returned and `clai` behaves exactly
   as it did before config-file support (env vars + defaults)."
   (:require [clai.agent.compaction :as compaction]
-            [clai.agent.providers :as providers]
+            [clai.providers.core :as providers]
             [clai.agent.tools.builtin :as tools-builtin]
             [clai.agent.tools.registry :as tools-registry]
             [clai.agent.tools.schema :as tools-schema]
-            [clai.daemon.postgres :as postgres]
+            [clai.postgres.core :as postgres]
             [clai.util :as util]
             [clojure.java.io :as io]
             [clojure.string :as str]
@@ -110,7 +110,7 @@
 
 (def ollama-config
   "The `:ollama` sub-map of a config file, forwarded to
-  `clai.agent.providers.ollama/make-client`."
+  `clai.providers.ollama/make-client`."
   [:map
    [:host {:optional true} :string]
    [:api-key {:optional true} [:maybe :string]]
@@ -118,7 +118,7 @@
 
 (def openrouter-config
   "The `:openrouter` sub-map of a config file, forwarded to
-  `clai.agent.providers.openrouter/make-client`."
+  `clai.providers.openrouter/make-client`."
   [:map
    [:api-key {:optional true} [:maybe :string]]
    [:base-url {:optional true} non-empty-string]
@@ -128,7 +128,7 @@
 
 (def postgres-config
   "The `:postgres` sub-map of a config file, forwarded to
-  `clai.daemon.postgres/make-client`."
+  `clai.postgres.core/make-client`."
   [:map
    [:url {:optional true} non-empty-string]
    [:host {:optional true} non-empty-string]
@@ -317,7 +317,7 @@
   `CLAI_MODEL` environment variable, then the built-in default.
 
   The result may carry a `<provider>:` prefix; see
-  `clai.agent.providers/model-spec`."
+  `clai.providers.core/model-spec`."
   {:malli/schema [:-> #'config [:maybe :string]]}
   [cfg]
   (or (:model cfg)
@@ -375,12 +375,12 @@
 (defn make-clients
   "Build one client per provider from `cfg`.
 
-  The `:ollama` sub-map is forwarded to `clai.agent.providers.ollama/make-client`
-  and `:openrouter` to `clai.agent.providers.openrouter/make-client`; keys
+  The `:ollama` sub-map is forwarded to `clai.providers.ollama/make-client`
+  and `:openrouter` to `clai.providers.openrouter/make-client`; keys
   neither supplies fall back to the environment (`OLLAMA_HOST`,
   `OLLAMA_API_KEY`, `OPENROUTER_API_KEY`, ...) and the client defaults.
   Returns `{:ollama <client> :openrouter <client>}`, ready for
-  `clai.agent.providers/model-client`."
+  `clai.providers.core/model-client`."
   {:malli/schema [:-> #'config providers/Clients]}
   [cfg]
   (providers/make-clients cfg))
@@ -389,11 +389,11 @@
   "Build the PostgreSQL client described by `cfg`. The `:postgres` sub-map
   (with connection keys such as `:host`, `:port`, `:database`, `:user`,
   `:password`, and `:ssl-mode`) is forwarded to
-  `clai.daemon.postgres/make-client`. Omitted keys fall back to the
+  `clai.postgres.core/make-client`. Omitted keys fall back to the
   `CLAI_POSTGRES_*` / `PG*` environment variables and then the client defaults.
 
   Creating a client does not open a connection; callers should call
-  `clai.daemon.postgres/ensure-schema!` (or use `clai.daemon.postgres/open`)
+  `clai.postgres.core/ensure-schema!` (or use `clai.postgres.core/open`)
   before relying on the storage tables."
   {:malli/schema [:-> #'config #'postgres/client-schema]}
   [cfg]

@@ -3,10 +3,10 @@
 
   The storage calls are replaced with `with-redefs`, so no PostgreSQL server is
   needed: these tests cover argument handling and rendering, while
-  `clai.daemon.postgres.notes-test` covers the storage itself."
+  `clai.postgres.notes-test` covers the storage itself."
   (:require [clai.agent.tools.builtin.notes :as builtin-notes]
             [clai.agent.tools.schema :as schema]
-            [clai.daemon.postgres.notes :as notes]
+            [clai.postgres.notes :as notes]
             [clai.test-support :refer [instrument quiet-logs]]
             [clojure.string :as str]
             [clojure.test :refer :all]

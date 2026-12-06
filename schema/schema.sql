@@ -1,7 +1,7 @@
 -- clai storage schema.
 --
 -- This file is the single source of truth for the storage tables. It is read
--- from the classpath and applied by `clai.daemon.postgres/ensure-schema!`, and
+-- from the classpath and applied by `clai.postgres.core/ensure-schema!`, and
 -- can also be applied by hand (or by a container init step) with `psql`.
 --
 -- Every statement is idempotent, so this file is safe to apply on every
@@ -112,7 +112,7 @@ $$;
 -- and keeps only the last `content.keep` messages verbatim (the turn that was
 -- in progress when the session was compacted). Compacting a session therefore
 -- never rewrites or deletes the log; see `clai.events.compaction` for the
--- payload and `clai.daemon.postgres.sessions` for the read that applies it.
+-- payload and `clai.postgres.sessions` for the read that applies it.
 CREATE TABLE IF NOT EXISTS agent_session_event (
     id SERIAL PRIMARY KEY,
     event_type agent_session_event_type_t NOT NULL,
@@ -207,7 +207,7 @@ ON CONFLICT DO NOTHING;
 -- and later reads back; `title` and `content` are both mandatory.
 --
 -- A note links to another note by writing its title in double brackets, as in
--- `[[BM25 ranking]]` (see `clai.daemon.postgres.notes`). Links are read back
+-- `[[BM25 ranking]]` (see `clai.postgres.notes`). Links are read back
 -- out of the content rather than stored, so a title is how notes address each
 -- other: it must be unique, compared case-insensitively and ignoring
 -- surrounding space (`lower` and `trim` are both immutable, so the index
@@ -223,7 +223,7 @@ CREATE TABLE IF NOT EXISTS note (
 CREATE UNIQUE INDEX IF NOT EXISTS note_title_unique_idx ON note (lower(trim(title)));
 
 -- BM25 full-text index over note content, so `content <@> 'some words'`
--- ranks notes by relevance (see `clai.daemon.postgres.notes/search-notes`).
+-- ranks notes by relevance (see `clai.postgres.notes/search-notes`).
 -- PostgreSQL cannot create an index conditionally in one statement, hence the
 -- guard: the index is only created when pg_textsearch is installed, which
 -- keeps this file applicable to servers without the extension (there the

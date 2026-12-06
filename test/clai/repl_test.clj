@@ -5,10 +5,10 @@
   network access is involved: the tests exercise the session helpers, update
   rendering, and namespace bookkeeping."
   (:require [clai.agent.core :as agent]
-            [clai.agent.providers.ollama.prompt :as ollama-prompt]
+            [clai.providers.ollama.prompt :as ollama-prompt]
             [clai.events.schema :as events]
             [clai.repl :as repl]
-            [clai.session :as session]
+            [clai.postgres.sessions :as session]
             [clai.shell.cli :as cli]
             [clai.test-support :refer [instrument quiet-logs]]
             [clojure.java.io :as io]

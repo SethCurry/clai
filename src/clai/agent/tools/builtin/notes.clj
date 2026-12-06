@@ -5,7 +5,7 @@
   with a mandatory title and content. A note links to another by writing that
   note's title in double brackets, as in `[[BM25 ranking]]`; links are read out
   of the content rather than passed as an argument (see
-  `clai.daemon.postgres.notes`). The tools let an agent work with the same store
+  `clai.postgres.notes`). The tools let an agent work with the same store
   the web Notes page does:
 
     notes_list    every note, most recently updated first
@@ -14,7 +14,7 @@
     notes_update  change a note's title or content, and with it its links
     notes_delete  remove a note and the links pointing at it
 
-  The tools call `clai.daemon.postgres.notes` directly with the session's
+  The tools call `clai.postgres.notes` directly with the session's
   `:postgres` client from the tool context, so there is no HTTP hop and no
   dependency on the daemon running. A context without a client -- a tool run
   in a REPL without storage, say -- reports a clear error instead of a
@@ -28,7 +28,7 @@
   with `[[Title]]`."
   (:require [clai.agent.tools.builtin.common :as common]
             [clai.agent.tools.schema :as schema]
-            [clai.daemon.postgres.notes :as notes]
+            [clai.postgres.notes :as notes]
             [clojure.string :as str]))
 
 ;; ---------------------------------------------------------------------------
@@ -48,7 +48,7 @@
 
 (def ^:private default-search-limit
   "The number of notes `notes_search` returns when `limit` is not given,
-  matching `clai.daemon.postgres.notes/search-notes`."
+  matching `clai.postgres.notes/search-notes`."
   20)
 
 (def ^:private max-search-limit

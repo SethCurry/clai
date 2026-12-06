@@ -1,9 +1,9 @@
 (ns clai.plugins-test
   "Tests for the plugin registry, hook composition, and jar loading."
-  (:require [clai.daemon.postgres :as postgres]
+  (:require [clai.postgres.core :as postgres]
             [clai.events.schema :as events]
             [clai.plugins :as plugins]
-            [clai.daemon.postgres.plugins :as plugins-store]
+            [clai.postgres.plugins :as plugins-store]
             [clai.test-support :refer [instrument quiet-logs]]
             [clojure.java.io :as io]
             [clojure.string :as str]
@@ -265,15 +265,11 @@
                       :jarPath jar
                       :entryNamespace (str ns-sym))]
     (try
-      (is (= {:name "jar-plugin"
-              :jarPath jar
-              :namespace (str ns-sym)
-              :hooks [:agent-message-post
-                      :agent-message-pre
-                      :system-prompt
-                      :user-prompt-post
-                      :user-prompt-pre]}
-             (plugins/load-plugin! row)))
+      (with-redefs [plugins-store/list-enabled (fn [_] [row])]
+        (is (= {:loaded ["jar-plugin"] :failed []}
+               (plugins-store/load-configured! (postgres/make-client)))))
+
+      (is (= ["jar-plugin"] (map :name (plugins/active-plugins))))
 
       (is (= "base|marker"
              (plugins/assemble-system-prompt {:sys-prompt "base"}
@@ -297,7 +293,7 @@
     (try
       (with-redefs [plugins-store/list-enabled (fn [_] [bad good])]
         (is (= {:loaded ["good"] :failed ["bad"]}
-               (plugins/load-configured! (postgres/make-client)))))
+               (plugins-store/load-configured! (postgres/make-client)))))
       (is (= ["good"] (map :name (plugins/active-plugins))))
       (finally
         (remove-ns ns-sym)))))

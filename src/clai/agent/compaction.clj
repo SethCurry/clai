@@ -37,7 +37,7 @@
       ;; => {:summary \"The user fixed the build ...\"
       ;;     :keep    2
       ;;     :update  {:type \"session_compaction\" ...}}"
-  (:require [clai.agent.providers.protocol :as protocol]
+  (:require [clai.providers.protocol :as protocol]
             [clai.events.compaction :as event-compaction]
             [clai.events.schema :as events]
             [clai.util :as util]

@@ -5,7 +5,7 @@
             [clai.daemon.http.request :as request]
             [clai.daemon.http.response :as response]
             [clai.daemon.http.state :as state]
-            [clai.daemon.postgres.users :as users]
+            [clai.postgres.users :as users]
             [clojure.string :as str]
             [taoensso.telemere :as tel]))
 

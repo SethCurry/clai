@@ -1,7 +1,7 @@
 (ns clai.agent.titles-test
   "Tests for `clai.agent.titles`: asking a provider for a session title and
   normalizing whatever it answers with."
-  (:require [clai.agent.providers.ollama :as ollama]
+  (:require [clai.providers.ollama :as ollama]
             [clai.agent.titles :as titles]
             [clai.test-support :refer [instrument quiet-logs]]
             [clojure.string :as str]

@@ -3,9 +3,9 @@
   prompts.
 
   [[make-agent]] builds a plain configuration map that answers prompts with a
-  chat model from one of the providers in `clai.agent.providers` (Ollama or
+  chat model from one of the providers in `clai.providers.core` (Ollama or
   OpenRouter), persists sessions in PostgreSQL via
-  `clai.daemon.postgres.sessions`, and executes model tool calls through its
+  `clai.postgres.sessions`, and executes model tool calls through its
   own per-agent tool registry from `clai.agent.tools.registry`.
 
   A prompt runs through [[run-prompt!]], which appends it to the session and
@@ -19,12 +19,12 @@
   The storage-facing operations are functions of the agent map too, each in
   its own namespace:
 
-    * `clai.session`          -- create, load, list, rename, resume, and
-                                 delete sessions.
+    * `clai.postgres.sessions` -- create, load, list, rename, resume,
+                                       and delete sessions.
     * `clai.agent.titles`     -- automatic titles for new sessions, from
                                  their first message.
     * `clai.agent.configs`    -- stored per-session agent configurations.
-    * `clai.agent.plugins`    -- the plugins installed in PostgreSQL.
+    * `clai.postgres.plugins` -- the plugins installed in PostgreSQL.
     * `clai.lib.git`          -- registered git repositories and worktrees.
     * `clai.shell.notes`      -- stored notes and their BM25 search.
     * `clai.agent.stats`     -- usage statistics about sessions and tools.
@@ -34,13 +34,13 @@
     * `clai.agent.chat`                    -- the conversation loop itself.
     * `clai.agent.system-prompt`           -- the system prompt a session
                                               opens with.
-    * `clai.agent.providers`              -- provider selection and the
+    * `clai.providers.core`              -- provider selection and the
                                               provider-neutral chat turn.
-    * `clai.agent.providers.ollama`       -- the Ollama HTTP client.
-    * `clai.agent.providers.openrouter`   -- the OpenRouter HTTP client.
-    * `clai.agent.providers.messages`     -- normalized assistant messages
+    * `clai.providers.ollama`       -- the Ollama HTTP client.
+    * `clai.providers.openrouter`   -- the OpenRouter HTTP client.
+    * `clai.providers.messages`     -- normalized assistant messages
                                               and tool-call helpers.
-    * `clai.agent.providers.ollama.prompt` -- prompt/history conversion.
+    * `clai.providers.ollama.prompt` -- prompt/history conversion.
     * `clai.agent.compaction`             -- summarizing a session's
                                               conversation once its history
                                               outgrows a token budget.
@@ -53,14 +53,14 @@
                                               agent's model, clients, tools, and
                                               chat options."
   (:require [clai.agent.chat :as chat]
-            [clai.agent.providers :as providers]
-            [clai.agent.providers.ollama.prompt :as ollama-prompt]
+            [clai.providers.core :as providers]
+            [clai.providers.ollama.prompt :as ollama-prompt]
             [clai.agent.titles :as titles]
             [clai.agent.tools.builtin :as tools-builtin]
             [clai.agent.tools.registry :as tools-registry]
             [clai.config :as config]
-            [clai.daemon.postgres.configs :as agent-configs]
-            [clai.daemon.postgres.sessions :as sessions]
+            [clai.postgres.configs :as agent-configs]
+            [clai.postgres.sessions :as sessions]
             [clai.events.schema :as events]
             [clai.plugins :as plugins]
             [clai.util :as util]
@@ -204,7 +204,7 @@
 
     :sessionId  the session to prompt.
     :prompt     a string or content blocks (see
-                `clai.agent.providers.ollama.prompt/prompt->messages`).
+                `clai.providers.ollama.prompt/prompt->messages`).
     :on-update  optional callback receiving event-shaped updates while the
                 prompt runs, including the final `agent_message`.
     :on-title   optional callback receiving the session summary once an
@@ -341,7 +341,7 @@
 
   The model selects the provider: `openrouter:anthropic/claude-sonnet-4` and
   other namespaced ids go to OpenRouter, plain names to the default provider
-  (see `clai.agent.providers/model-spec`). Both providers are configured from
+  (see `clai.providers.core/model-spec`). Both providers are configured from
   `cfg`, so one agent can serve sessions on either.
 
   Options (all optional; defaults come from `cfg` then the environment):
@@ -349,7 +349,7 @@
     :cfg            the loaded config map (`clai.config/load-config`).
                     Defaults to `(config/load-config)`.
     :clients        a `{provider client}` map to use instead of the one built
-                    from `cfg` (`clai.agent.providers/make-clients`).
+                    from `cfg` (`clai.providers.core/make-clients`).
     :client         a single provider client that replaces its provider's entry
                     in `:clients`; useful for tests and embedding.
     :model          the model to chat with. Defaults to `cfg`'s `:model`, then
@@ -361,10 +361,10 @@
                     fresh built-in registry, so each agent owns its tools. The
                     `:tools` key is accepted as an alias. `cfg`'s `:tools`
                     vector further selects ids.
-    :postgres       the `clai.daemon.postgres/Client` used for session storage.
+    :postgres       the `clai.postgres.core/Client` used for session storage.
                     Defaults to one built from `cfg`'s `:postgres` sub-map and
                     the environment. The storage schema is created lazily on
-                    the first session operation (`clai.daemon.postgres.sessions`
+                    the first session operation (`clai.postgres.sessions`
                     ensures it).
     :plugins        plugin names (or ids) active for the agent's sessions, or
                     nil for every enabled plugin. Defaults to `cfg`'s

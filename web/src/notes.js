@@ -2,7 +2,7 @@
  * Shape, validate, and sort notes for the web UI's notes page. Keeping this
  * separate from the components makes the trimming and title rules testable
  * without a DOM, and keeps them in step with
- * `clai.daemon.postgres.notes/prepare-note`.
+ * `clai.postgres.notes/prepare-note`.
  *
  * Notes link to each other through `[[Title]]` references in their Markdown
  * content (see `noteLinks.js`), so a note form holds only a title and content.

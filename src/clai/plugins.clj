@@ -13,9 +13,10 @@
                            (str (next ctx) \"\\n\\nBe concise.\"))}})
 
   Installed plugins are configured in PostgreSQL by
-  `clai.daemon.postgres.plugins`;
-  [[load-configured!]] reads the enabled rows, adds each plugin jar to a
-  class loader, requires its entry namespace, and registers its hooks.
+  `clai.postgres.plugins`, whose `load-configured!` reads the enabled
+  rows, adds each plugin jar to a class loader through [[load-jar!]], requires
+  its entry namespace, and registers its hooks. This namespace is the registry
+  those rows are loaded into, plus the jar loading they need.
 
   ## Hooks
 
@@ -26,11 +27,13 @@
   collection disables plugins for that invocation. Agent configurations use
   this to choose the active plugins for their sessions.
 
-    :namespace-builder  Middleware around `clai.session/build!`.
-                        `(fn [ctx next] ...)`, where `ctx` has `:opts` (the
-                        `clai.session/BuildOpts` map) and `:plugin`. Call
-                        `(next ctx)` to continue with the next plugin and
-                        ultimately the default builder. Returns a namespace.
+    :namespace-builder  Middleware around
+                        `clai.postgres.sessions/build!`. `(fn [ctx next]
+                        ...)`, where `ctx` has `:opts` (the
+                        `clai.postgres.sessions/BuildOpts` map) and
+                        `:plugin`. Call `(next ctx)` to continue with the next
+                        plugin and ultimately the default builder. Returns a
+                        namespace.
     :system-prompt      Middleware around system-prompt assembly.
                         `(fn [ctx next] ...)`, where `ctx` has `:sys-prompt`,
                         `:cwd`, and `:agents-md`. Call `(next ctx)` to get
@@ -55,13 +58,12 @@
 
   ## Jar loading
 
-  [[load-jar!]] caches a `URLClassLoader` per jar path. [[load-plugin!]]
-  requires the entry namespace with that loader bound as Clojure's compiler
-  loader (and as the thread's context loader), so the plugin can require its
-  own namespaces from the jar as well as `clai` namespaces from the parent
-  class path."
-  (:require [clai.daemon.postgres :as postgres]
-            [clai.daemon.postgres.plugins :as plugins-store]
+  [[load-jar!]] caches a `URLClassLoader` per jar path. Loading a stored
+  plugin requires its entry namespace with that loader bound as Clojure's
+  compiler loader (and as the thread's context loader), so the plugin can
+  require its own namespaces from the jar as well as `clai` namespaces from the
+  parent class path."
+  (:require [clai.postgres.core :as postgres]
             [clojure.java.io :as io]
             [taoensso.telemere :as tel])
   (:import [java.net URL URLClassLoader]))
@@ -89,10 +91,6 @@
    [:description {:optional true} [:maybe :string]]
    [:version {:optional true} [:maybe :string]]
    [:hooks {:optional true} [:map-of HookName HookFns]]])
-
-(def Plugin
-  "A plugin row accepted by [[load-plugin!]]."
-  plugins-store/Plugin)
 
 (def PluginDetail
   "A stored plugin row together with what the running daemon knows about it:
@@ -129,13 +127,6 @@
   "The plugins active for one hook invocation: plugin names or ids. `nil`
   means every registered plugin, and an empty collection disables plugins."
   [:maybe [:sequential :string]])
-
-(def LoadResult
-  "The result of [[load-configured!]]."
-  [:map
-   [:loaded [:vector :string]]
-   [:failed [:vector :string]]
-   [:error {:optional true} [:maybe :string]]])
 
 ;; ---------------------------------------------------------------------------
 ;; Hook registry
@@ -293,8 +284,9 @@
 
 (defn build-namespace
   "Run the `:namespace-builder` hooks around `base` and return the resulting
-  namespace. `opts` is the `clai.session/BuildOpts` map normally passed to
-  `clai.session/build!`; its `:plugins` key selects the active plugins."
+  namespace. `opts` is the `clai.postgres.sessions/BuildOpts` map
+  normally passed to `clai.postgres.sessions/build!`; its `:plugins`
+  key selects the active plugins."
   {:malli/schema [:-> :map [:fn fn?] [:fn #(instance? clojure.lang.Namespace %)]]}
   [opts base]
   ((compose-middleware :namespace-builder (:plugins opts)
@@ -435,104 +427,3 @@
                         parent)]
             (swap! jar-loaders assoc path loader)
             loader)))))
-
-(defn- require-with-loader!
-  "Require namespace `ns-sym` with `loader` installed as Clojure's compiler
-  loader and the thread's context class loader."
-  [loader ns-sym]
-  (let [thread   (Thread/currentThread)
-        previous (.getContextClassLoader thread)]
-    (try
-      (.setContextClassLoader thread loader)
-      ;; `clojure.lang.Compiler/LOADER` is a dynamic Var without a name, so
-      ;; `binding` cannot address it; push the thread binding directly.
-      (clojure.lang.Var/pushThreadBindings {clojure.lang.Compiler/LOADER loader})
-      (try
-        (require ns-sym)
-        (finally
-          (clojure.lang.Var/popThreadBindings)))
-      (finally
-        (.setContextClassLoader thread previous)))))
-
-(defn- plugin-descriptor
-  "Read and validate the `plugin` Var in namespace `ns-sym`, calling it with
-  `config` when it is a function."
-  [ns-sym config]
-  (let [entry-ns (or (find-ns ns-sym)
-                     (throw (ex-info (str "Plugin entry namespace not loaded: "
-                                          ns-sym)
-                                     {:namespace ns-sym})))
-        plugin-var (ns-resolve entry-ns 'plugin)]
-    (when-not plugin-var
-      (throw (ex-info (str "Plugin entry namespace " ns-sym
-                           " does not define a `plugin` Var")
-                      {:namespace ns-sym})))
-    (let [value      (var-get plugin-var)
-          descriptor (cond
-                       (map? value) value
-                       (ifn? value) (value config)
-                       :else
-                       (throw (ex-info (str "The `plugin` Var in " ns-sym
-                                            " must be a map or a function")
-                                       {:namespace ns-sym
-                                        :value     value})))]
-      (postgres/validate! PluginDescriptor descriptor "load-plugin"))))
-
-(defn load-plugin!
-  "Load one plugin row: add its jar to the class path, require its entry
-  namespace, read its `plugin` descriptor, and register its hooks. Returns a
-  description of the loaded plugin."
-  {:malli/schema [:-> #'Plugin :map]}
-  [plugin]
-  (let [loader     (load-jar! (:jarPath plugin))
-        ns-sym     (symbol (:entryNamespace plugin))
-        _          (require-with-loader! loader ns-sym)
-        descriptor (plugin-descriptor ns-sym (:config plugin))]
-    (register! plugin descriptor)
-    (tel/log! {:level :info
-               :id    ::plugin-loaded
-               :data  {:name      (:name plugin)
-                       :jar       (:jarPath plugin)
-                       :namespace (:entryNamespace plugin)}}
-              "Loaded plugin")
-    {:name      (:name plugin)
-     :jarPath   (:jarPath plugin)
-     :namespace (:entryNamespace plugin)
-     :hooks     (vec (sort (keys (:hooks descriptor))))}))
-
-(defn load-configured!
-  "Replace the registered plugins with the enabled plugins stored in
-  PostgreSQL and return a [[LoadResult]].
-
-  A plugin that cannot be loaded (a missing jar, a bad namespace, an invalid
-  descriptor, ...) is logged and reported in `:failed`; the remaining plugins
-  still load. If the database itself cannot be read, the current registry is
-  left untouched and `:error` describes the failure."
-  {:malli/schema [:-> [:maybe #'postgres/client-schema] #'LoadResult]}
-  [client]
-  (if-not client
-    {:loaded [] :failed []}
-    (try
-      (let [plugins (plugins-store/list-enabled client)]
-        (clear!)
-        (reduce (fn [result plugin]
-                  (try
-                    (load-plugin! plugin)
-                    (update result :loaded conj (:name plugin))
-                    (catch Throwable e
-                      (tel/log! {:level :warn
-                                 :id    ::plugin-load-failed
-                                 :data  {:name  (:name plugin)
-                                         :jar   (:jarPath plugin)
-                                         :error (or (ex-message e)
-                                                    (str (class e)))}}
-                                "Failed to load plugin")
-                      (update result :failed conj (:name plugin)))))
-                {:loaded [] :failed []}
-                plugins))
-      (catch Throwable e
-        (tel/log! {:level :warn
-                   :id    ::plugins-unavailable
-                   :data  {:error (or (ex-message e) (str (class e)))}}
-                  "Could not load plugins from PostgreSQL")
-        {:loaded [] :failed [] :error (or (ex-message e) (str (class e)))}))))

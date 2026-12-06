@@ -26,7 +26,7 @@
 
   Everything but the login form's own three calls is authenticated.
   `POST /api/auth/login` checks a username and password against the `app_user`
-  table (`clai.daemon.postgres.users`) and answers with an `HttpOnly` session
+  table (`clai.postgres.users`) and answers with an `HttpOnly` session
   cookie (`clai.daemon.http.cookies`); `GET /api/auth/me` reports whether the
   request carries a live session, and `POST /api/auth/logout` revokes it. Every
   other `/api/` route, and the `/ws` upgrade, answers 401
@@ -54,8 +54,8 @@
             [clai.daemon.http.response :as response]
             [clai.daemon.http.routing :as routing]
             [clai.daemon.http.state :as state]
-            [clai.daemon.postgres.users :as users]
-            [clai.plugins :as plugins]
+            [clai.postgres.plugins :as plugins]
+            [clai.postgres.users :as users]
             [clai.util :as util]
             [clojure.java.io :as io]
             [ring.adapter.jetty :as jetty]

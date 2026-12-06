@@ -42,20 +42,6 @@ The plugin's dependencies must either be on `clai`'s classpath already or be
 shaded into the plugin jar; the plugin loader adds the jar itself to the class
 path, not other jars nested inside it.
 
-This repository includes a complete example in
-`src/clai_plugin_todays_date/plugin.clj`. `lein plugin-jar` (or
-`task plugin:build`) builds it into `target/plugin/todays-date/clai-plugin-todays-date.jar`;
-install it with entry namespace `clai-plugin-todays-date.plugin`:
-
-```clojure
-(plugins-store/create-plugin
- client
- {:name           "todays-date"
-  :jarPath        "/absolute/path/to/clai/target/plugin/todays-date/clai-plugin-todays-date.jar"
-  :entryNamespace "clai-plugin-todays-date.plugin"
-  :config         {:date-format "EEEE, MMMM d, yyyy"}})
-```
-
 ## Hooks
 
 Hooks run in priority order: lower `priority` values first, then by plugin
@@ -94,8 +80,8 @@ namespaces. For example:
 Store an enabled row in PostgreSQL:
 
 ```clojure
-(require '[clai.daemon.postgres :as pg]
-         '[clai.daemon.postgres.plugins :as plugins-store])
+(require '[clai.postgres.core :as pg]
+         '[clai.postgres.plugins :as plugins-store])
 
 (def client (pg/make-client))
 
@@ -110,67 +96,17 @@ Store an enabled row in PostgreSQL:
 ```
 
 The `plugin` table is declared in `schema/schema.sql` and is created by
-`clai.daemon.postgres/ensure-schema!`. `plugins-store/list-plugins`,
+`clai.postgres.core/ensure-schema!`. `plugins-store/list-plugins`,
 `plugins-store/list-enabled`, `plugins-store/select-plugin`,
 `plugins-store/load-plugin`, `plugins-store/update-plugin`, and
 `plugins-store/delete-plugin` provide the rest of the CRUD
 API.
 
 The same rows can be managed from the web UI's **Plugins** page, which lists
-the installed plugins with the hooks each one registered, and creates, edits,
+The installed plugins with the hooks each one registered, and creates, edits,
 and deletes them through `/api/plugins`. Every write made there reloads the
 daemon's registry, so a plugin installed or disabled in the browser applies to
 the next prompt without restarting anything.
-
-## The bundled Proxmox plugin
-
-`src/clai_plugin_proxmox/` is a second complete plugin: it gives session
-namespaces shims for a Proxmox VE server. Proxmox exposes its whole REST API
-through the `pvesh` CLI on every node, so the plugin needs nothing but SSH
-access to the server. Its `:namespace-builder` hook adds two things to each
-session namespace built for a session that selects it -- an alias `pve` of
-`clai-plugin-proxmox.pve`, and `*pve-server*` holding the plugin's
-configuration -- and its `:system-prompt` hook appends a paragraph describing
-the shims.
-
-Build it with `lein plugin-jar` (or `task plugin:build`), which writes
-`target/plugin/proxmox/clai-plugin-proxmox.jar` next to the today's-date jar, and
-install it with entry namespace `clai-plugin-proxmox.plugin`:
-
-```clojure
-(plugins-store/create-plugin
- client
- {:name           "proxmox"
-  :jarPath        "/absolute/path/to/clai/target/plugin/proxmox/clai-plugin-proxmox.jar"
-  :entryNamespace "clai-plugin-proxmox.plugin"
-  :config         {:host     "pve.example.com"
-                   :user     "root"
-                   :identity "/home/me/.ssh/id_pve"}})
-```
-
-Only `:host` is required; `:user`, `:port`, `:identity`, `:ssh`,
-`:ssh-options`, and `:pvesh` are optional. The ssh defaults
-(`BatchMode=yes`, a connect timeout) make a missing key fail instead of
-waiting for a password prompt that a REPL cannot answer, and a server's
-`:ssh-options` are appended, so they can override them. A session namespace
-built for a session that selects the plugin can then do:
-
-```clojure
-(pve/nodes)                               ; the cluster's nodes
-(pve/resources)                           ; VMs, containers, storage, nodes
-(pve/guests)                              ; every VM and container
-(pve/guest-status "pve" 100)              ; one VM
-(pve/guest-status "pve" 101 {:kind :ct})  ; a container
-(pve/start-guest "pve" 100)               ;=> "UPID:pve:..."
-(pve/wait-for-task "UPID:pve:...")        ;=> {:status "stopped", :exitstatus "OK"}
-```
-
-Responses are the JSON that `pvesh` prints, parsed into maps and vectors with
-keyword keys. A failed call throws an `ex-info` carrying the command, exit
-code, stdout, and stderr; `pve/call` returns the result map instead when a
-caller wants to branch on a failure. Anything the named helpers do not cover
-is one `(pve/call! :get (pve/path ...))` away, and `pve/path` and
-`pve/param-args` build the API path and the `--key value` options.
 
 ## Choosing active plugins
 

@@ -2,7 +2,7 @@
   "Tests for the registered git repository and worktree wrappers in
   `clai.lib.git`: each operation must pass its arguments to the PostgreSQL
   storage layer and return what the store returns."
-  (:require [clai.daemon.postgres.git :as store]
+  (:require [clai.postgres.git :as store]
             [clai.lib.git :as git]
             [clai.test-support :refer [quiet-logs]]
             [clojure.test :refer :all]))

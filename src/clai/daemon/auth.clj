@@ -2,7 +2,7 @@
   "Password hashing and session tokens for `clai`'s daemon.
 
   This namespace is pure cryptography: it never talks to the database and
-  never touches HTTP. `clai.daemon.postgres.users` stores the values produced
+  never touches HTTP. `clai.postgres.users` stores the values produced
   here, and `clai.daemon.http.cookies` puts a token into a cookie and reads it
   back off a request.
 

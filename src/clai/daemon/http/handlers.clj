@@ -11,7 +11,7 @@
             [clai.daemon.http.response :as response]
             [clai.daemon.http.state :as state]
             [clai.daemon.namespaces :as namespaces]
-            [clai.session :as session]
+            [clai.postgres.sessions :as session]
             [clai.shell.notes :as notes]
             [clai.util :as util]
             [clojure.string :as str]))

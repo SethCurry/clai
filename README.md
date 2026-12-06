@@ -271,17 +271,17 @@ the harness is a conversation, not a release:
 me    I want to use a new LLM provider. The key is in $NEW_KEY and the API
       docs are at <url>. Write a provider for it, then send it "hi".
 
-clai  [read_file] src/clai/agent/providers/openrouter.clj
-      [read_file] src/clai/agent/providers/protocol.clj
-      [write_file] src/clai/agent/providers/newco.clj
-      [eval_clojure] (require 'clai.agent.providers.newco :reload)
+clai  [read_file] src/clai/providers/openrouter.clj
+      [read_file] src/clai/providers/protocol.clj
+      [write_file] src/clai/providers/newco.clj
+      [eval_clojure] (require 'clai.providers.newco :reload)
       [eval_clojure] (protocol/respond client {...})
       ...
       The provider works; "hi" came back as "hello".
 ```
 
 Nothing about that is special-cased. A provider is a `defrecord` extending
-`clai.agent.providers.protocol/Provider`; `clai.agent.providers` resolves a
+`clai.providers.protocol/Provider`; `clai.providers.core` resolves a
 model name to the client that serves it; `require ... :reload` makes the new
 namespace live in this process. The same move adds a tool (`assoc` into a
 registry), a plugin hook, or a shell helper.
@@ -342,11 +342,11 @@ clai (one JVM)
 │   └── nREPL bridge ── the REPL panel and `clai shell` evaluate through it
 ├── clai.agent.core ── the agent map, its tools, prompt execution
 │   ├── chat ── the chat loop: provider turns, tool calls
-│   ├── sessions / titles / configs / plugins / git / notes / stats ── operations
+│   ├── titles / configs / stats ── agent-level operations
 │   ├── providers ── Ollama, OpenRouter
-│   ├── tools/builtin ── files, shell, notes, lsp, sub-agents
-│   │   └── eval_clojure ── evaluates in this same JVM
-│   └── postgres ── sessions, event log, notes, plugins, stats
+│   └── tools/builtin ── files, shell, notes, lsp, sub-agents
+│       └── eval_clojure ── evaluates in this same JVM
+├── clai.postgres ── sessions, event log, notes, plugins, users, stats
 └── clai.repl ── new!, prompt!, resume!: the agent driven from a REPL
 ```
 
@@ -359,26 +359,26 @@ event and appended to the log.
 
 A few namespace landmarks, if you are reading the code:
 
-| Namespace                            | Role                                                                            |
-| ------------------------------------ | ------------------------------------------------------------------------------- |
-| `clai.core`                          | CLI: `nrepl`, `shell`, `web`.                                                   |
-| `clai.repl`                          | The in-process REPL client: `new!`, `prompt!`, `resume!`, session namespaces.   |
-| `clai.agent.core`                    | The agent: configuration, tool registries, prompt execution.                     |
-| `clai.agent.chat`                   | The chat loop: provider turns, tool rounds, streamed updates.                   |
-| `clai.session` and `clai.agent.*`    | Storage operations: sessions, titles, configs, plugins, git, notes, stats.     |
-| `clai.agent.providers` / `.protocol` | Provider resolution and the provider interface.                                 |
-| `clai.agent.tools.*`                 | Tool schemas, immutable registries, invocation, and the built-ins.              |
-| `clai.events.schema`                 | The event vocabulary shared by the loop, the log, the REPL and the UI.          |
-| `clai.daemon.postgres.*`             | Session, note, plugin, config, git and stats storage.                           |
-| `clai.daemon.http` / `.nrepl`        | The web daemon, the JSON API and the nREPL bridge.                              |
-| `clai.home.core`                     | The namespace `eval_clojure` runs in — the agent's REPL.                        |
-| `clai.shell.*`                       | REPL-friendly `git`, `docker`, `task`, browser and process helpers.             |
-| `clai.plugins`                       | Jar plugin loading and the middleware hooks.                                    |
+| Namespace                           | Role                                                                          |
+| ----------------------------------- | ----------------------------------------------------------------------------- |
+| `clai.core`                         | CLI: `nrepl`, `shell`, `web`.                                                 |
+| `clai.repl`                         | The in-process REPL client: `new!`, `prompt!`, `resume!`, session namespaces. |
+| `clai.agent.core`                   | The agent: configuration, tool registries, prompt execution.                  |
+| `clai.agent.chat`                   | The chat loop: provider turns, tool rounds, streamed updates.                 |
+| `clai.postgres.sessions`            | Session storage, session operations, and session namespaces.                  |
+| `clai.providers.core` / `.protocol` | Provider resolution and the provider interface.                               |
+| `clai.agent.tools.*`                | Tool schemas, immutable registries, invocation, and the built-ins.            |
+| `clai.events.schema`                | The event vocabulary shared by the loop, the log, the REPL and the UI.        |
+| `clai.postgres.*`                   | Session, note, plugin, config, git, user and stats storage.                   |
+| `clai.daemon.http` / `.nrepl`       | The web daemon, the JSON API and the nREPL bridge.                            |
+| `clai.home.core`                    | The namespace `eval_clojure` runs in — the agent's REPL.                      |
+| `clai.shell.*`                      | REPL-friendly `git`, `docker`, `task`, browser and process helpers.           |
+| `clai.plugins`                      | Jar plugin loading and the middleware hooks.                                  |
 
 If you are skimming the code rather than reading it, four files carry most of
 the ideas: `src/clai/repl.clj` (driving a session), `src/clai/agent/chat.clj`
 (the loop), `src/clai/agent/tools/registry.clj` (tools as values) and
-`src/clai/agent/providers/protocol.clj` (the provider seam).
+`src/clai/providers/protocol.clj` (the provider seam).
 
 If you want the design notes rather than the code, `doc/plugins.md` covers the
 plugin hook contract, `doc/design/` holds the working notes for session
@@ -484,15 +484,9 @@ or a function of its JSON configuration — exposing middleware-style hooks:
 ```
 
 Hooks run in priority order and call `next` to continue; a hook that throws is
-logged and ignored, so a broken plugin does not take a session down. The
-repository includes a complete example (`src/clai_plugin_todays_date/`) that
-prepends today's date to the system prompt. Build it with `lein plugin-jar`
-(or `task plugin:build`) and install it with entry namespace
-`clai-plugin-todays-date.plugin`. A second bundled plugin,
-`src/clai_plugin_proxmox/`, injects `pvesh`-over-SSH shims for a Proxmox VE
-server into session namespaces, so an agent can list nodes and guests, start
-and stop them, and snapshot them from the REPL. `[:plugins]` in `clai.edn` or
-the agent configuration decides which plugins a session runs.
+logged and ignored, so a broken plugin does not take a session down.
+`[:plugins]` in `clai.edn` or the agent configuration decides which plugins a
+session runs.
 
 Full contract, hook table and examples: [`doc/plugins.md`](doc/plugins.md).
 
@@ -517,7 +511,7 @@ the daemon:
 
 ```clojure
 ;; lein repl
-(require '[clai.daemon.postgres :as pg] '[clai.daemon.postgres.users :as users])
+(require '[clai.postgres.core :as pg] '[clai.postgres.users :as users])
 (def client (pg/open {}))
 (users/create-user! client {:username "you" :password "a long passphrase"})
 ```
@@ -573,7 +567,6 @@ lein run nrepl           # nREPL only, publishes .nrepl-port
 lein run shell           # attach a REPLY REPL to a running server
 lein run web [port]      # nREPL + web daemon
 lein uberjar             # standalone jar
-lein plugin-jar          # build the example plugin jar
 task cljdoc              # serve the cljdoc docs locally
 npm test --prefix web    # the UI's node:test suite for its pure helpers
 ```

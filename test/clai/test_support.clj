@@ -1,7 +1,7 @@
 (ns clai.test-support
   "Shared helpers for the test suite."
-  (:require [clai.daemon.postgres :as pg]
-            [clai.daemon.postgres.sessions :as sessions]
+  (:require [clai.postgres.core :as pg]
+            [clai.postgres.sessions :as sessions]
             [clai.events.compaction :as event-compaction]
             [clai.util :as util]
             [clojure.string :as str]
@@ -67,9 +67,9 @@
 ;; In-memory session store
 ;; ---------------------------------------------------------------------------
 ;;
-;; `clai.daemon.postgres.sessions` is the session store the agent uses. Unit
+;; `clai.postgres.sessions` is the session store the agent uses. Unit
 ;; tests should not need a live PostgreSQL server, so the fixture below replaces
-;; the session functions in `clai.daemon.postgres.sessions` with an equivalent
+;; the session functions in `clai.postgres.sessions` with an equivalent
 ;; atom-backed store.
 
 (defn- memory-now
@@ -78,7 +78,7 @@
   (str (Instant/now)))
 
 (defn- memory-normalize-session
-  "Normalize a session the way `clai.daemon.postgres.sessions/save-session`
+  "Normalize a session the way `clai.postgres.sessions/save-session`
   does."
   [state]
   (-> state
@@ -198,7 +198,7 @@
 
 (defn memory-session-store
   "Fixture that installs an in-memory session store in place of the
-  `clai.daemon.postgres.sessions` functions, so tests do not need a live
+  `clai.postgres.sessions` functions, so tests do not need a live
   database. The store is fresh for every test."
   [f]
   (let [store (atom {})

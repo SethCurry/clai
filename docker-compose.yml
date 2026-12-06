@@ -44,7 +44,7 @@
 #
 # Every `docker compose up` also runs the one-shot `schema` service, which
 # creates the pg_textsearch extension and applies the idempotent DDL in
-# schema/schema.sql (the same file `clai.daemon.postgres/ensure-schema!`
+# schema/schema.sql (the same file `clai.postgres.core/ensure-schema!`
 # applies). That creates the storage tables when they are missing, even in an
 # existing data directory, and is a no-op once they exist.
 
