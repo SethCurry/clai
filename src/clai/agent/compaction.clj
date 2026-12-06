@@ -1,5 +1,6 @@
 (ns clai.agent.compaction
-  "Keeping a session's history inside a token budget.
+  "Keeping a session's history inside a token budget, and the summary that
+  stands in for the messages a compaction replaces.
 
   Every chat turn sends a session's whole history to the model, so a long
   session eventually outgrows the model's context window and the provider
@@ -23,10 +24,26 @@
   characters per token), because tokenizers are model-specific and a budget
   only needs to be a good guess.
 
+  A session's history is an append-only event log (see
+  `clai.postgres.sessions`). Compacting never rewrites that log: it appends one
+  `compaction` event (see `clai.agent.events/CompactionEvent`) saying that
+  every earlier event is summarized by its `:summary`, except the last
+  `:keep` messages. Reading the session back therefore keeps the system
+  messages that open it, appends the summary to them, drops the messages the
+  summary covers, and keeps the rest.
+
+  A summary lives in a `system` message after [[summary-marker]], so a history
+  that has been compacted still says what its older messages became.
+  [[append-summary]] appends a summary to the system prompt of a history and
+  replaces the summary of an earlier compaction, so a session keeps exactly
+  one of them. [[compaction-update]] is the update a client receives when a
+  compaction happens, and replays when it loads a session whose history holds
+  a summary, so it can show what the older messages became.
+
   Nothing here touches storage. [[compact-history]] takes a history vector and
   returns the summary to record; `clai.agent.chat` appends it as a
-  `compaction` event (see `clai.events.compaction`), so the older messages stay
-  in the log and reading the session back ignores them.
+  `compaction` event, so the older messages stay in the log and reading the
+  session back ignores them.
 
       (require '[clai.agent.compaction :as compaction])
 
@@ -36,10 +53,17 @@
       (compaction/compact-history agent history)
       ;; => {:summary \"The user fixed the build ...\"
       ;;     :keep    2
-      ;;     :update  {:type \"session_compaction\" ...}}"
+      ;;     :update  {:type \"session_compaction\" ...}}
+
+      (compaction/append-summary [{:role \"system\" :content \"You are clai.\"}]
+                                 \"The user asked for pongs.\")
+      ;; => [{:role \"system\"
+      ;;      :content \"You are clai.\\n\\n[Session summary: ...]\\n\\nThe user asked for pongs.\"}]
+
+      (compaction/summary-text (first *1))
+      ;; => \"The user asked for pongs.\""
   (:require [clai.providers.protocol :as protocol]
-            [clai.events.compaction :as event-compaction]
-            [clai.events.schema :as events]
+            [clai.agent.events :as events]
             [clai.util :as util]
             [clojure.string :as str]
             [taoensso.telemere :as tel]))
@@ -98,6 +122,92 @@
   {:malli/schema [:-> [:sequential :map] [:int {:min 0}]]}
   [history]
   (transduce (map message-tokens) + 0 history))
+
+;; ---------------------------------------------------------------------------
+;; Summaries in a history
+;; ---------------------------------------------------------------------------
+
+(def summary-marker
+  "The line that introduces a compaction summary inside a system message.
+
+  It is what makes a stored summary recognizable: [[summary-text]] reads the
+  summary after it, and it lets a compaction replace the summary of an earlier
+  one instead of stacking another on top."
+  "[Session summary: earlier messages were compacted]")
+
+(defn- summary-line
+  "The text a summary is written as: [[summary-marker]] and `text`."
+  [text]
+  (str summary-marker "\n\n" (str/trim (str text))))
+
+(defn summary-text
+  "The summary inside `message` when it carries a compaction summary, else
+  nil."
+  {:malli/schema [:-> [:maybe :map] [:maybe :string]]}
+  [message]
+  (let [content (events/content->text (:content message))]
+    (when-let [index (str/index-of content summary-marker)]
+      (not-empty (str/trim (subs content (+ index (count summary-marker))))))))
+
+(defn summary?
+  "True when `message` carries a compaction summary."
+  {:malli/schema [:-> [:maybe :map] boolean?]}
+  [message]
+  (some? (summary-text message)))
+
+(defn- strip-summary
+  "`message` without the compaction summary it carries, or nil when nothing
+  would be left of it. A message without a summary is returned unchanged."
+  [message]
+  (let [content (events/content->text (:content message))]
+    (if-let [index (str/index-of content summary-marker)]
+      (let [prompt (str/trim (subs content 0 index))]
+        (when-not (str/blank? prompt)
+          (assoc message :content prompt)))
+      message)))
+
+(defn without-summaries
+  "`messages` without the compaction summaries they carry, dropping the ones
+  that were nothing but a summary."
+  {:malli/schema [:-> [:sequential :map] [:vector :map]]}
+  [messages]
+  (into [] (keep strip-summary) messages))
+
+(defn append-summary
+  "`messages` -- the system messages that open a history -- with `text`
+  appended to the last of them as their compaction summary, replacing the
+  summary of an earlier compaction.
+
+  A history without system messages gets a `system` message of its own
+  carrying the summary."
+  {:malli/schema [:-> [:sequential :map] :string [:vector :map]]}
+  [messages text]
+  (let [prompts (without-summaries messages)
+        summary (summary-line text)]
+    (if (seq prompts)
+      (update-in prompts [(dec (count prompts)) :content]
+                 #(str (events/content->text %) "\n\n" summary))
+      [{:role "system" :content summary}])))
+
+;; ---------------------------------------------------------------------------
+;; Client updates
+;; ---------------------------------------------------------------------------
+
+(def CompactionUpdate
+  "The update a client receives when a session's history was compacted, and
+  replays when it loads a session whose history holds a summary. It carries
+  the summary so the client can show what the older messages became."
+  [:map
+   [:type [:= "session_compaction"]]
+   [:content #'events/ContentList]])
+
+(defn compaction-update
+  "The `session_compaction` update announcing that `text` now stands in for the
+  messages a compaction removed."
+  {:malli/schema [:-> :string #'CompactionUpdate]}
+  [text]
+  {:type    "session_compaction"
+   :content (events/content-list text)})
 
 ;; ---------------------------------------------------------------------------
 ;; What a compaction keeps
@@ -197,8 +307,8 @@
                       (keep-current-turn messages))
         older    (subvec messages 0 start)]
     (when (seq older)
-      {:system   (event-compaction/without-summaries systems)
-       :previous (some event-compaction/summary-text systems)
+      {:system   (without-summaries systems)
+       :previous (some summary-text systems)
        :older    older
        :recent   (subvec messages start)})))
 
@@ -271,7 +381,7 @@
   [:map
    [:summary :string]
    [:keep [:int {:min 0}]]
-   [:update #'event-compaction/CompactionUpdate]])
+   [:update #'CompactionUpdate]])
 
 (defn compact-history
   "Compact `history` when it has grown past `agent`'s `:compact-after-tokens`
@@ -281,9 +391,10 @@
   budget itself; a missing, nil, or zero budget leaves the history alone. On
   success returns `{:summary <summary text> :keep <messages left verbatim>
   :update <session_compaction update>}`, where the caller records the summary
-  as a compaction event (see `clai.events.compaction`): the summary replaces
-  every message before it except the `:keep` most recent ones -- the turn in
-  progress always among them, so the agent can carry on with it.
+  as a compaction event (see `clai.postgres.sessions/append-compaction`): the
+  summary replaces every message before it except the `:keep` most recent
+  ones -- the turn in progress always among them, so the agent can carry on
+  with it.
 
   Returns nil when nothing was compacted -- because the history fits, because
   there is nothing worth summarizing, or because the summary request failed. A
@@ -301,7 +412,7 @@
     (when-let [plan (when (pos? budget) (plan history budget))]
       (try
         (when-let [text (summarize agent plan)]
-          (let [compacted (into (event-compaction/append-summary (:system plan) text)
+          (let [compacted (into (append-summary (:system plan) text)
                                 (:recent plan))
                 before    (history-tokens history)
                 after     (history-tokens compacted)]
@@ -316,7 +427,7 @@
                           "Compacted session history")
                 {:summary text
                  :keep    (count (:recent plan))
-                 :update  (event-compaction/compaction-update text)})
+                 :update  (compaction-update text)})
               ;; A model that answers with more text than it was given is not
               ;; worth storing: compacting must make the history smaller.
               (tel/log! {:level :warn

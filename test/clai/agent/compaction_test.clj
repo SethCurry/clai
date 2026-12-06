@@ -1,10 +1,10 @@
 (ns clai.agent.compaction-test
-  "Tests for `clai.agent.compaction`: estimating the size of a session history,
-  deciding what a compaction keeps, and summarizing the rest with the session's
-  own model."
+  "Tests for `clai.agent.compaction`: how a compaction summary is written into
+  a session's system prompt, read back out of it, and replayed to a client;
+  estimating the size of a session history, deciding what a compaction keeps,
+  and summarizing the rest with the session's own model."
   (:require [clai.agent.compaction :as compaction]
             [clai.providers.protocol :as protocol]
-            [clai.events.compaction :as event-compaction]
             [clai.test-support :refer [instrument quiet-logs]]
             [clojure.string :as str]
             [clojure.test :refer :all]))
@@ -64,8 +64,74 @@
   (which is what `clai.postgres.sessions` reconstructs)."
   [history result]
   (let [[systems messages] (split-with #(= "system" (:role %)) history)]
-    (into (event-compaction/append-summary systems (:summary result))
+    (into (compaction/append-summary systems (:summary result))
           (take-last (:keep result) messages))))
+
+(def ^:private system-prompt
+  "A session's opening system prompt."
+  {:role "system" :content "You are clai."})
+
+;; ---------------------------------------------------------------------------
+;; Summaries in a history
+;; ---------------------------------------------------------------------------
+
+(deftest append-summary-appends-to-the-system-prompt
+  (let [[message :as merged] (compaction/append-summary
+                              [system-prompt]
+                              "  The user fixed the build.  ")]
+    (is (= 1 (count merged)))
+    (is (= "system" (:role message)))
+    (is (str/starts-with? (:content message) "You are clai."))
+    (is (str/includes? (:content message) compaction/summary-marker))
+    (is (compaction/summary? message))
+    (is (= "The user fixed the build." (compaction/summary-text message)))))
+
+(deftest append-summary-stands-alone-without-a-system-prompt
+  (let [[message :as merged] (compaction/append-summary
+                              [] "The user fixed it.")]
+    (is (= 1 (count merged)))
+    (is (= "system" (:role message)))
+    (is (= "The user fixed it." (compaction/summary-text message)))))
+
+(deftest append-summary-replaces-an-earlier-summary
+  (let [merged   (compaction/append-summary
+                  [system-prompt] "The user fixed it.")
+        remerged (compaction/append-summary
+                  merged "The user fixed it and left.")]
+    (is (= 1 (count remerged))
+        "a session keeps exactly one summary")
+    (is (= "The user fixed it and left."
+           (compaction/summary-text (first remerged))))
+    (is (= "You are clai."
+           (-> remerged first :content
+               (str/split (re-pattern (java.util.regex.Pattern/quote
+                                       compaction/summary-marker)))
+               first
+               str/trim))
+        "the system prompt in front of it is untouched")))
+
+(deftest without-summaries-keeps-only-what-was-not-a-summary
+  (is (= [system-prompt] (compaction/without-summaries [system-prompt])))
+  (is (= [system-prompt]
+         (compaction/without-summaries
+          (compaction/append-summary [system-prompt]
+                                     "The user fixed it."))))
+  (is (= [] (compaction/without-summaries
+             (compaction/append-summary [] "The user fixed it.")))
+      "a summary standing in for the whole prompt is dropped"))
+
+(deftest other-system-messages-are-not-summaries
+  (are [message] (nil? (compaction/summary-text message))
+    nil
+    {}
+    system-prompt
+    {:role "user" :content compaction/summary-marker}
+    {:role "assistant" :content ""}))
+
+(deftest compaction-update-carries-the-summary-as-text
+  (is (= {:type "session_compaction"
+          :content [{:type "text" :content "The user fixed the build."}]}
+         (compaction/compaction-update "The user fixed the build."))))
 
 ;; ---------------------------------------------------------------------------
 ;; Token accounting
@@ -155,7 +221,7 @@
 
 (deftest plan-folds-an-earlier-summary-into-the-next-one
   (let [prompt  {:role "system" :content "You are clai."}
-        merged  (first (event-compaction/append-summary
+        merged  (first (compaction/append-summary
                         [prompt] "Earlier: the user fixed the build."))
         full    (vec (cons merged (rest (history 10))))
         plan    (compaction/plan full 1000)]
@@ -163,7 +229,7 @@
     (is (= [prompt] (:system plan))
         "the earlier summary is dropped from the system prompt the new one
          replaces")
-    (is (not-any? event-compaction/summary? (:older plan))
+    (is (not-any? compaction/summary? (:older plan))
         "and is never summarized as if it were a message")))
 
 ;; ---------------------------------------------------------------------------
@@ -238,10 +304,10 @@
        (is (= {:type "session_compaction"}
               (select-keys (:update result) [:type])))
        (is (= "summary-1" (:summary result)))
-       (is (event-compaction/summary? (first read))
+       (is (compaction/summary? (first read))
            "the summary is appended to the session's system prompt")
        (is (= [{:role "system" :content "You are clai."}]
-              (event-compaction/without-summaries [(first read)]))
+              (compaction/without-summaries [(first read)]))
            "and keeps the prompt the session was given")
        (is (< (compaction/history-tokens read)
               (compaction/history-tokens full))
@@ -287,7 +353,7 @@
        (is (str/includes? (-> @requests last :history second :content)
                           "Summary so far:")
            "the earlier summary is folded into the new one")
-       (is (= 1 (count (filter event-compaction/summary?
+       (is (= 1 (count (filter compaction/summary?
                                (compacted grown second-r))))
            "a session keeps exactly one summary")))))
 

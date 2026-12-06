@@ -176,7 +176,7 @@ session (`sessions.<session-id>`), or `user` when no session is selected.
 {"type":"error","message":"..."}
 ```
 
-`update` messages are event-shaped values from `clai.events.schema`. Tool
+`update` messages are event-shaped values from `clai.agent.events`. Tool
 calls arrive in fragments with the same `id`, so the UI merges them into one
 card until the status becomes `completed` or `failed`. See
 [Events](/docs/reference/events/).

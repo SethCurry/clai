@@ -14,7 +14,7 @@ Every prompt, thought, message, and tool call is one typed row in the
 web UI, so a value moves between the chat loop and the log without a second
 representation.
 
-Schemas live in `clai.events.schema`.
+Schemas live in `clai.agent.events`.
 
 ## Event types
 
@@ -75,6 +75,6 @@ summary, the newest `keep` messages, and the turn in progress.
 
 ## Building events
 
-`clai.events.schema/text-content`, `content-list`, and `text-event` build the
-text shapes; `clai.events.schema/content->text` flattens a string, a content
+`clai.agent.events/text-content`, `content-list`, and `text-event` build the
+text shapes; `clai.agent.events/content->text` flattens a string, a content
 block, or a content list back to plain text.

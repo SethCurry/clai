@@ -8,7 +8,7 @@
   goes through stdio or a wire protocol, so the agent can be driven from a
   REPL while stdout stays available for the conversation itself.
 
-  Prompt updates arrive as event-shaped maps from `clai.events.schema` and are
+  Prompt updates arrive as event-shaped maps from `clai.agent.events` and are
   rendered as they happen, so model text and tool activity are visible while
   the prompt runs.
 
@@ -33,7 +33,7 @@
   (new!))` drives a different agent."
   (:require [clai.agent.core :as agent]
             [clai.providers.ollama.prompt :as ollama-prompt]
-            [clai.events.schema :as events]
+            [clai.agent.events :as events]
             [clai.postgres.plugins :as plugins]
             [clai.postgres.sessions :as session]
             [clojure.java.shell :as shell]

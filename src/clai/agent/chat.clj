@@ -7,7 +7,7 @@
   (`clai.agent.tools.invoke`), appends the results, and chats again -- until
   the model replies with a plain message or the configured tool-round cap is
   reached. Tool activity and model reasoning stream to the caller as
-  event-shaped maps from `clai.events.schema`, through the `:on-update`
+  event-shaped maps from `clai.agent.events`, through the `:on-update`
   callback (see [[emit!]]).
 
   The history each turn sends is [[chat-history]]: the session's recorded
@@ -19,7 +19,7 @@
             [clai.agent.tools.invoke :as tool-invoke]
             [clai.agent.tools.registry :as tools-registry]
             [clai.postgres.sessions :as sessions]
-            [clai.events.schema :as events]
+            [clai.agent.events :as events]
             [clai.plugins :as plugins]
             [clai.util :as util]
             [clojure.string :as str]

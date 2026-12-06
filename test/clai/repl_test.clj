@@ -6,7 +6,7 @@
   rendering, and namespace bookkeeping."
   (:require [clai.agent.core :as agent]
             [clai.providers.ollama.prompt :as ollama-prompt]
-            [clai.events.schema :as events]
+            [clai.agent.events :as events]
             [clai.repl :as repl]
             [clai.postgres.sessions :as session]
             [clai.shell.cli :as cli]

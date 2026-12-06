@@ -14,7 +14,7 @@
   are executed against the agent's registry and recorded, and the loop
   repeats until the model produces a final text reply (or the configured
   tool-round cap is reached). Tool activity and model reasoning stream to the
-  caller as event-shaped maps from `clai.events.schema`.
+  caller as event-shaped maps from `clai.agent.events`.
 
   The storage-facing operations are functions of the agent map too, each in
   its own namespace:
@@ -61,7 +61,7 @@
             [clai.config :as config]
             [clai.postgres.configs :as agent-configs]
             [clai.postgres.sessions :as sessions]
-            [clai.events.schema :as events]
+            [clai.agent.events :as events]
             [clai.plugins :as plugins]
             [clai.util :as util]
             [taoensso.telemere :as tel]))

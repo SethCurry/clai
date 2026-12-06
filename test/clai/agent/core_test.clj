@@ -10,8 +10,7 @@
             [clai.agent.titles :as titles]
             [clai.postgres.configs :as agent-configs]
             [clai.postgres.sessions :as sessions]
-            [clai.events.compaction :as event-compaction]
-            [clai.events.schema :as events]
+            [clai.agent.events :as events]
             [clai.plugins :as plugins]
             [clai.postgres.plugins :as plugins-store]
             [clai.test-support :refer [quiet-logs instrument memory-session-store]]
@@ -229,7 +228,7 @@
 
        (let [request  (last @requests)
              messages (:messages request)
-             summary  (event-compaction/append-summary
+             summary  (compaction/append-summary
                        [] "The user asked for pongs.")]
          (is (= (:content (first summary)) (:content (first messages)))
              "the chat turn sends the summary in place of the older messages")

@@ -14,7 +14,7 @@
             [clai.daemon.http.state :as state]
             [clai.daemon.nrepl :as nrepl-bridge]
             [clai.postgres.sessions :as session]
-            [clai.events.schema :as events]
+            [clai.agent.events :as events]
             [clai.util :as util]
             [ring.websocket :as ws]
             [taoensso.telemere :as tel]))

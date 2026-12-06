@@ -32,7 +32,7 @@
             [clai.providers.messages :as messages]
             [clai.providers.protocol :as protocol]
             [clai.agent.tools.invoke :as invoke]
-            [clai.events.schema :as events]
+            [clai.agent.events :as events]
             [clai.util :as util]
             [cheshire.core :as json]
             [clojure.string :as str]

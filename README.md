@@ -368,7 +368,7 @@ A few namespace landmarks, if you are reading the code:
 | `clai.postgres.sessions`            | Session storage, session operations, and session namespaces.                  |
 | `clai.providers.core` / `.protocol` | Provider resolution and the provider interface.                               |
 | `clai.agent.tools.*`                | Tool schemas, immutable registries, invocation, and the built-ins.            |
-| `clai.events.schema`                | The event vocabulary shared by the loop, the log, the REPL and the UI.        |
+| `clai.agent.events`                 | The event vocabulary shared by the loop, the log, the REPL and the UI.        |
 | `clai.postgres.*`                   | Session, note, plugin, config, git, user and stats storage.                   |
 | `clai.daemon.http` / `.nrepl`       | The web daemon, the JSON API and the nREPL bridge.                            |
 | `clai.home.core`                    | The namespace `eval_clojure` runs in — the agent's REPL.                      |

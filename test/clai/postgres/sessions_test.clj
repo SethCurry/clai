@@ -2,7 +2,7 @@
   (:require [clojure.test :refer :all]
             [clai.postgres.core :as pg]
             [clai.postgres.sessions :as sessions]
-            [clai.events.compaction :as event-compaction]
+            [clai.agent.compaction :as compaction]
             [clai.test-support :refer [quiet-logs]]))
 
 ;; ---------------------------------------------------------------------------
@@ -89,7 +89,7 @@
           ;; and keeps the last ones verbatim.
           (let [compacted (sessions/append-compaction client id
                                                       "The user said hello." 2)]
-            (is (= [(first (event-compaction/append-summary
+            (is (= [(first (compaction/append-summary
                             [] "The user said hello."))
                     call
                     result]
@@ -108,7 +108,7 @@
                            client id "The user said hello, twice." 0)]
             (is (= 1 (count (:history compacted))))
             (is (= "The user said hello, twice."
-                   (event-compaction/summary-text
+                   (compaction/summary-text
                     (first (:history compacted)))))))
 
         (is (= id (:sessionId (sessions/lookup-session client id))))

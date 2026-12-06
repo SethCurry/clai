@@ -1,9 +1,9 @@
 (ns clai.providers.ollama.prompt-test
   "Tests for prompt normalization and history replay in
   `clai.providers.ollama.prompt`."
-  (:require [clai.events.compaction :as event-compaction]
+  (:require [clai.agent.compaction :as compaction]
             [clai.providers.ollama.prompt :as ollama-prompt]
-            [clai.events.schema :as events]
+            [clai.agent.events :as events]
             [clai.test-support :refer [quiet-logs]]
             [clojure.string :as str]
             [clojure.test :refer :all])
@@ -134,7 +134,7 @@
     (is (= ["user_prompt" "agent_message"] (mapv :type updates)))))
 
 (deftest history-replays-a-compaction-summary-as-a-compaction
-  (let [history (into (event-compaction/append-summary
+  (let [history (into (compaction/append-summary
                        [{:role "system" :content "the internal prompt"}]
                        "The user fixed the build.")
                       [{:role "user" :content "carry on"}])

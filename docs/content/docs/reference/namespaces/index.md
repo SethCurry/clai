@@ -53,8 +53,8 @@ shows how a plugin adds per-namespace tools.
 | `clai.agent.titles` / `.stats`      | Agent-level operations: session titles and usage statistics.                  |
 | `clai.providers.core` / `.protocol` | Provider resolution and the provider interface.                               |
 | `clai.agent.tools.*`                | Tool schemas, immutable registries, invocation, and the built-ins.            |
-| `clai.events.schema`                | The event vocabulary shared by the loop, the log, the REPL and the UI.        |
-| `clai.events.compaction`            | Compaction summaries and how a client replays them.                           |
+| `clai.agent.events`                | The event vocabulary shared by the loop, the log, the REPL and the UI.        |
+| `clai.agent.compaction`            | Compaction summaries and how a client replays them.                           |
 | `clai.postgres.*`                   | Session, note, plugin, config, git and stats storage.                         |
 | `clai.daemon.http` / `.nrepl`       | The web daemon, the JSON API and the nREPL bridge.                            |
 | `clai.home.core`                    | The namespace `eval_clojure` runs in &mdash; the agent's REPL.                |

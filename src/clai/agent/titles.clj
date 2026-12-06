@@ -16,7 +16,7 @@
       (titles/clean-title \"\\\"Fix the flaky CI build.\\\"\")
       ;; => \"Fix the flaky CI build\""
   (:require [clai.providers.protocol :as protocol]
-            [clai.events.schema :as events]
+            [clai.agent.events :as events]
             [clai.postgres.sessions :as session]
             [clai.util :as util]
             [clojure.string :as str]

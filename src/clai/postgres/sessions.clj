@@ -41,7 +41,7 @@
   is appended to the session's system prompt, and the messages the event keeps
   follow it -- so the log stays a complete audit trail while
   [[session-history]] returns only what the model is sent. See
-  `clai.events.compaction`.
+  `clai.agent.compaction`.
 
   ## Session namespaces
 
@@ -96,7 +96,7 @@
   (:require [clai.agent.system-prompt :as system-prompt]
             [clai.postgres.core :as postgres]
             [clai.postgres.configs :as agent-configs]
-            [clai.events.compaction :as event-compaction]
+            [clai.agent.compaction :as compaction]
             [clai.plugins :as plugins]
             [clai.util]
             [clojure.java.io :as io]
@@ -214,7 +214,7 @@
   (which it is appended to) and the last `:keep` messages."
   [history {:keys [summary keep]}]
   (let [[systems messages] (split-with system-message? history)]
-    (into (event-compaction/append-summary systems summary)
+    (into (compaction/append-summary systems summary)
           (take-last (long (or keep 0)) messages))))
 
 (defn- events->history
@@ -616,7 +616,7 @@
   (whose `:history` is what the model is sent from now on), or nil when the
   session is unknown. Nothing is rewritten or deleted: the earlier events stay
   in the log, and the compaction event is what [[session-history]] uses to
-  ignore them (see `clai.events.compaction`)."
+  ignore them (see `clai.agent.compaction`)."
   {:malli/schema [:-> #'postgres/client-schema #'non-empty-string :string
                   [:int {:min 0}] [:maybe #'session]]}
   [client session-id summary keep]

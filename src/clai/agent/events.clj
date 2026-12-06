@@ -1,4 +1,4 @@
-(ns clai.events.schema
+(ns clai.agent.events
   "Malli schemas for the PostgreSQL session and event tables.
 
   The canonical storage DDL lives in `schema/schema.sql`. Event types mirror
@@ -7,7 +7,7 @@
   the agent and REPL use for prompts, replies, thoughts, and tool activity, so
   values can move between the chat loop and the event log without a second
   representation. A `compaction` event carries no message: see
-  `clai.events.compaction` for how its summary is rendered."
+  `clai.agent.compaction` for how its summary is rendered."
   (:require [clojure.string :as str]))
 
 ;; Every value allowed by the `agent_session_event_type_t` PostgreSQL enum.
@@ -92,7 +92,7 @@
 
 ;; The payload of a compaction event: the summary that stands in for every
 ;; earlier event of the session, and how many of the messages before it the
-;; summary leaves out (see `clai.events.compaction`).
+;; summary leaves out (see `clai.agent.compaction`).
 (def CompactionContent
   [:map
    [:summary :string]

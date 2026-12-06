@@ -2,7 +2,7 @@
   "Shared helpers for the test suite."
   (:require [clai.postgres.core :as pg]
             [clai.postgres.sessions :as sessions]
-            [clai.events.compaction :as event-compaction]
+            [clai.agent.compaction :as compaction]
             [clai.util :as util]
             [clojure.string :as str]
             [taoensso.telemere :as tel])
@@ -189,7 +189,7 @@
                    (let [[systems messages] (split-with #(= "system" (:role %))
                                                         (vec history))]
                      (assoc session :history
-                            (into (event-compaction/append-summary systems summary)
+                            (into (compaction/append-summary systems summary)
                                   (take-last keep messages)))))))
 
 (defn- memory-clear-history

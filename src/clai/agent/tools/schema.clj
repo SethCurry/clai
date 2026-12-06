@@ -18,13 +18,9 @@
 ;; Schemas
 ;; ---------------------------------------------------------------------------
 
-(def non-empty-string
-  "A string of at least one character."
-  util/non-empty-string)
-
 (def tool-id
   "The id (name) of a tool; matches the Ollama `function.name`."
-  non-empty-string)
+  util/non-empty-string)
 
 (def tool-parameters
   "The JSON Schema `:parameters` object of an Ollama tool definition."

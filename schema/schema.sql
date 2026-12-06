@@ -111,7 +111,7 @@ $$;
 -- those earlier messages, appends the summary to the session's system prompt,
 -- and keeps only the last `content.keep` messages verbatim (the turn that was
 -- in progress when the session was compacted). Compacting a session therefore
--- never rewrites or deletes the log; see `clai.events.compaction` for the
+-- never rewrites or deletes the log; see `clai.agent.compaction` for the
 -- payload and `clai.postgres.sessions` for the read that applies it.
 CREATE TABLE IF NOT EXISTS agent_session_event (
     id SERIAL PRIMARY KEY,
