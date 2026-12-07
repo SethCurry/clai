@@ -98,7 +98,7 @@
             [clai.postgres.configs :as agent-configs]
             [clai.agent.compaction :as compaction]
             [clai.plugins :as plugins]
-            [clai.util]
+            [clai.util :as util]
             [clojure.java.io :as io]
             [clojure.string :as str]
             [next.jdbc :as jdbc]
@@ -109,15 +109,11 @@
 ;; Schemas
 ;; ---------------------------------------------------------------------------
 
-(def non-empty-string
-  "A string of at least one character."
-  postgres/non-empty-string)
-
 (def message
   "A chat message stored in a session's history, shaped like an Ollama chat
   message."
   [:map
-   [:role non-empty-string]
+   [:role util/non-empty-string]
    [:content {:optional true} [:or :string [:sequential [:map]]]]
    [:thinking {:optional true} [:maybe :string]]
    [:images {:optional true} [:sequential :string]]
@@ -127,20 +123,20 @@
   "A session state map, as returned by [[create-session]], [[load-session]],
   and [[list-sessions]]. `:title` is nil for an untitled session."
   [:map
-   [:sessionId non-empty-string]
+   [:sessionId util/non-empty-string]
    [:title [:maybe :string]]
    [:cwd :string]
-   [:configId {:optional true} [:maybe non-empty-string]]
+   [:configId {:optional true} [:maybe util/non-empty-string]]
    [:createdAt {:optional true} [:maybe :string]]
    [:history {:optional true} [:vector message]]])
 
 (def session-summary
   "A session state map without `:history`."
   [:map
-   [:sessionId non-empty-string]
+   [:sessionId util/non-empty-string]
    [:title [:maybe :string]]
    [:cwd :string]
-   [:configId {:optional true} [:maybe non-empty-string]]
+   [:configId {:optional true} [:maybe util/non-empty-string]]
    [:createdAt {:optional true} [:maybe :string]]])
 
 (def create-session-opts
@@ -148,16 +144,16 @@
   [:map
    [:cwd {:optional true} [:or :string [:fn #(instance? File %)]]]
    [:title {:optional true} [:maybe :string]]
-   [:configId {:optional true} [:maybe [:or non-empty-string :int]]]])
+   [:configId {:optional true} [:maybe [:or util/non-empty-string :int]]]])
 
 (def save-session-state
   "A session map accepted by [[save-session]]: the history is replaced and a
   missing `:sessionId` creates a new session. A missing or blank `:title`
   leaves the stored title untouched; use [[rename-session]] to clear it."
   [:map
-   [:sessionId {:optional true} [:maybe [:or non-empty-string :int]]]
+   [:sessionId {:optional true} [:maybe [:or util/non-empty-string :int]]]
    [:title {:optional true} [:maybe :string]]
-   [:configId {:optional true} [:maybe [:or non-empty-string :int]]]
+   [:configId {:optional true} [:maybe [:or util/non-empty-string :int]]]
    [:cwd [:or :string [:fn #(instance? File %)]]]
    [:createdAt {:optional true} [:maybe :string]]
    [:history {:optional true} [:vector message]]])
@@ -439,7 +435,7 @@
 (defn load-session
   "Read and return the state map for `session-id`, or nil when no such session
   is recorded."
-  {:malli/schema [:-> #'postgres/client-schema #'non-empty-string
+  {:malli/schema [:-> #'postgres/client-schema #'util/non-empty-string
                   [:maybe #'session]]}
   [client session-id]
   (let [client (postgres/ready client)]
@@ -451,7 +447,7 @@
 
 (defn lookup-session
   "Alias for [[load-session]]."
-  {:malli/schema [:-> #'postgres/client-schema #'non-empty-string
+  {:malli/schema [:-> #'postgres/client-schema #'util/non-empty-string
                   [:maybe #'session]]}
   [client session-id]
   (load-session client session-id))
@@ -459,7 +455,7 @@
 (defn delete-session
   "Delete `session-id` and its event log. Returns true when a session was
   removed, false otherwise."
-  {:malli/schema [:-> #'postgres/client-schema #'non-empty-string boolean?]}
+  {:malli/schema [:-> #'postgres/client-schema #'util/non-empty-string boolean?]}
   [client session-id]
   (let [client   (postgres/ready client)
         id       (session-key session-id)
@@ -478,7 +474,7 @@
   "Set `session-id`'s human-readable title, returning the updated summary, or
   nil when the session is unknown. `title` is trimmed, and a blank title
   clears the stored title."
-  {:malli/schema [:-> #'postgres/client-schema #'non-empty-string
+  {:malli/schema [:-> #'postgres/client-schema #'util/non-empty-string
                   [:maybe :string] [:maybe #'session-summary]]}
   [client session-id title]
   (let [client (postgres/ready client)]
@@ -505,7 +501,7 @@
 
 (defn session-exists?
   "Return true when `session-id` is recorded."
-  {:malli/schema [:-> #'postgres/client-schema #'non-empty-string boolean?]}
+  {:malli/schema [:-> #'postgres/client-schema #'util/non-empty-string boolean?]}
   [client session-id]
   (let [client (postgres/ready client)]
     (boolean
@@ -521,7 +517,7 @@
   Reads only the session's metadata row, so this is much cheaper than
   [[load-session]] for callers that do not need the conversation -- the web
   UI's path completion runs on every keystroke."
-  {:malli/schema [:-> #'postgres/client-schema #'non-empty-string [:maybe :string]]}
+  {:malli/schema [:-> #'postgres/client-schema #'util/non-empty-string [:maybe :string]]}
   [client session-id]
   (let [client (postgres/ready client)]
     (when-let [id (session-key session-id)]
@@ -574,7 +570,7 @@
   [[append-compaction]]).
 
   Returns `[]` when the session is unknown or has no events."
-  {:malli/schema [:-> #'postgres/client-schema #'non-empty-string
+  {:malli/schema [:-> #'postgres/client-schema #'util/non-empty-string
                   [:vector #'message]]}
   [client session-id]
   (if-let [id (session-key session-id)]
@@ -584,7 +580,7 @@
 (defn append-history
   "Append `msg` to session `session-id`'s event log. Returns the message that
   was appended, or nil (with a warning) when the session is unknown."
-  {:malli/schema [:-> #'postgres/client-schema #'non-empty-string #'message
+  {:malli/schema [:-> #'postgres/client-schema #'util/non-empty-string #'message
                   [:maybe #'message]]}
   [client session-id msg]
   (postgres/validate! message msg "append-history")
@@ -617,7 +613,7 @@
   session is unknown. Nothing is rewritten or deleted: the earlier events stay
   in the log, and the compaction event is what [[session-history]] uses to
   ignore them (see `clai.agent.compaction`)."
-  {:malli/schema [:-> #'postgres/client-schema #'non-empty-string :string
+  {:malli/schema [:-> #'postgres/client-schema #'util/non-empty-string :string
                   [:int {:min 0}] [:maybe #'session]]}
   [client session-id summary keep]
   (let [client (postgres/ready client)
@@ -648,7 +644,7 @@
   half-emptied. Compaction does not use this -- it appends a compaction event
   instead (see [[append-compaction]]) -- so only callers that really mean to
   discard the log should use this."
-  {:malli/schema [:-> #'postgres/client-schema #'non-empty-string
+  {:malli/schema [:-> #'postgres/client-schema #'util/non-empty-string
                   [:vector #'message] [:maybe #'session]]}
   [client session-id history]
   (let [client  (postgres/ready client)
@@ -676,7 +672,7 @@
 (defn clear-history
   "Delete every event in `session-id` and return the updated state map, or nil
   when the session is unknown."
-  {:malli/schema [:-> #'postgres/client-schema #'non-empty-string
+  {:malli/schema [:-> #'postgres/client-schema #'util/non-empty-string
                   [:maybe #'session]]}
   [client session-id]
   (let [client (postgres/ready client)]

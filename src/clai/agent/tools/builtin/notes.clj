@@ -29,6 +29,7 @@
   (:require [clai.agent.tools.builtin.common :as common]
             [clai.agent.tools.schema :as schema]
             [clai.postgres.notes :as notes]
+            [clai.util :as util]
             [clojure.string :as str]))
 
 ;; ---------------------------------------------------------------------------
@@ -74,7 +75,7 @@
   "Coerce a tool argument to a note id string, throwing when it is blank. Note
   ids are exposed as strings, but a model may send the digits as a JSON
   number, so both are accepted."
-  {:malli/schema [:-> :any #'notes/non-empty-string]}
+  {:malli/schema [:-> :any #'util/non-empty-string]}
   [value]
   (let [id (some-> value str str/trim)]
     (when (str/blank? id)

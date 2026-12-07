@@ -20,16 +20,13 @@
       (configs/load-config client \"1\")
       (configs/select-config client \"fast\")"
   (:require [clai.postgres.core :as postgres]
+            [clai.util :as util]
             [clojure.string :as str])
   (:import [java.sql Array]))
 
 ;; ---------------------------------------------------------------------------
 ;; Schemas
 ;; ---------------------------------------------------------------------------
-
-(def non-empty-string
-  "A string of at least one character."
-  postgres/non-empty-string)
 
 (def AgentConfigInput
   "A configuration accepted by [[create-config]] and [[update-config]].
@@ -41,7 +38,7 @@
   `:plugins` names the plugins a session may run; nil means every enabled
   plugin, while an empty list disables plugins."
   [:map
-   [:name non-empty-string]
+   [:name util/non-empty-string]
    [:model {:optional true} [:maybe :string]]
    [:system-prompt {:optional true} [:maybe :string]]
    [:max-tool-rounds {:optional true} [:maybe pos-int?]]
@@ -59,8 +56,8 @@
   `:options`, `:format`, `:tools`, and `:plugins` use the same shapes as the
   config file keys documented in `clai.config`."
   [:map
-   [:configId non-empty-string]
-   [:name non-empty-string]
+   [:configId util/non-empty-string]
+   [:name util/non-empty-string]
    [:model {:optional true} [:maybe :string]]
    [:system-prompt {:optional true} [:maybe :string]]
    [:max-tool-rounds {:optional true} [:maybe pos-int?]]
@@ -308,7 +305,7 @@
 (defn load-config
   "Return the agent configuration named by `config-id`, or nil when no such
   configuration is stored."
-  {:malli/schema [:-> #'postgres/client-schema #'non-empty-string
+  {:malli/schema [:-> #'postgres/client-schema #'util/non-empty-string
                   [:maybe #'agent-config]]}
   [client config-id]
   (let [client (ready client)]
@@ -320,7 +317,7 @@
 (defn select-config
   "Return the agent configuration named by `name`, or nil when no such
   configuration is stored."
-  {:malli/schema [:-> #'postgres/client-schema #'non-empty-string
+  {:malli/schema [:-> #'postgres/client-schema #'util/non-empty-string
                   [:maybe #'agent-config]]}
   [client name]
   (let [client (ready client)]
@@ -344,7 +341,7 @@
 (defn update-config
   "Replace the configuration named by `config-id` and return the updated row,
   or nil when no such configuration exists."
-  {:malli/schema [:-> #'postgres/client-schema #'non-empty-string
+  {:malli/schema [:-> #'postgres/client-schema #'util/non-empty-string
                   #'AgentConfigInput [:maybe #'agent-config]]}
   [client config-id config]
   (let [client (ready client)
@@ -361,7 +358,7 @@
   Sessions that selected it fall back to their own agent configuration
   (`agent_session.agent_config_id` is `ON DELETE SET NULL`). Returns true when
   a row was deleted."
-  {:malli/schema [:-> #'postgres/client-schema #'non-empty-string boolean?]}
+  {:malli/schema [:-> #'postgres/client-schema #'util/non-empty-string boolean?]}
   [client config-id]
   (let [client (ready client)]
     (boolean
@@ -373,7 +370,7 @@
 
 (defn config-exists?
   "Return true when `config-id` names a stored configuration."
-  {:malli/schema [:-> #'postgres/client-schema #'non-empty-string boolean?]}
+  {:malli/schema [:-> #'postgres/client-schema #'util/non-empty-string boolean?]}
   [client config-id]
   (let [client (ready client)]
     (boolean

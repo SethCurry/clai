@@ -38,16 +38,13 @@
       (plugins-store/list-enabled client)"
   (:require [clai.postgres.core :as postgres]
             [clai.plugins :as plugins]
+            [clai.util :as util]
             [clojure.string :as str]
             [taoensso.telemere :as tel]))
 
 ;; ---------------------------------------------------------------------------
 ;; Schemas
 ;; ---------------------------------------------------------------------------
-
-(def non-empty-string
-  "A string of at least one character."
-  postgres/non-empty-string)
 
 (def PluginInput
   "A plugin configuration accepted by [[create-plugin]] and [[update-plugin]].
@@ -57,9 +54,9 @@
   constructor. `:enabled` defaults to true and `:priority` defaults to 100;
   lower priorities run first."
   [:map
-   [:name non-empty-string]
-   [:jarPath non-empty-string]
-   [:entryNamespace non-empty-string]
+   [:name util/non-empty-string]
+   [:jarPath util/non-empty-string]
+   [:entryNamespace util/non-empty-string]
    [:config {:optional true} [:maybe [:map]]]
    [:enabled {:optional true} [:maybe boolean?]]
    [:priority {:optional true} [:maybe int?]]])
@@ -67,10 +64,10 @@
 (def Plugin
   "A plugin row, as returned by the functions in this namespace."
   [:map
-   [:pluginId non-empty-string]
-   [:name non-empty-string]
-   [:jarPath non-empty-string]
-   [:entryNamespace non-empty-string]
+   [:pluginId util/non-empty-string]
+   [:name util/non-empty-string]
+   [:jarPath util/non-empty-string]
+   [:entryNamespace util/non-empty-string]
    [:config [:map]]
    [:enabled boolean?]
    [:priority int?]
@@ -261,7 +258,7 @@
 
 (defn load-plugin
   "Return the plugin named by `plugin-id`, or nil when no such row exists."
-  {:malli/schema [:-> #'postgres/client-schema #'non-empty-string
+  {:malli/schema [:-> #'postgres/client-schema #'util/non-empty-string
                   [:maybe #'Plugin]]}
   [client plugin-id]
   (when-let [id (plugin-key plugin-id)]
@@ -271,7 +268,7 @@
 
 (defn select-plugin
   "Return the plugin named by `name`, or nil when no such row exists."
-  {:malli/schema [:-> #'postgres/client-schema #'non-empty-string
+  {:malli/schema [:-> #'postgres/client-schema #'util/non-empty-string
                   [:maybe #'Plugin]]}
   [client name]
   (some-> (postgres/exec-one! (:datasource (ready client)) ::select-plugin
@@ -291,7 +288,7 @@
 (defn update-plugin
   "Replace the plugin named by `plugin-id` and return the updated row, or nil
   when no such plugin exists."
-  {:malli/schema [:-> #'postgres/client-schema #'non-empty-string
+  {:malli/schema [:-> #'postgres/client-schema #'util/non-empty-string
                   #'PluginInput [:maybe #'Plugin]]}
   [client plugin-id plugin]
   (let [plugin (prepare-plugin plugin)]
@@ -304,7 +301,7 @@
 (defn delete-plugin
   "Delete the plugin named by `plugin-id`. Returns true when a row was
   deleted."
-  {:malli/schema [:-> #'postgres/client-schema #'non-empty-string boolean?]}
+  {:malli/schema [:-> #'postgres/client-schema #'util/non-empty-string boolean?]}
   [client plugin-id]
   (let [deleted? (boolean
                   (when-let [id (plugin-key plugin-id)]

@@ -35,16 +35,13 @@
 
       (git/list-worktrees client (:repoId repo))"
   (:require [clai.postgres.core :as postgres]
+            [clai.util :as util]
             [clojure.string :as str]
             [taoensso.telemere :as tel]))
 
 ;; ---------------------------------------------------------------------------
 ;; Schemas
 ;; ---------------------------------------------------------------------------
-
-(def non-empty-string
-  "A string of at least one character."
-  postgres/non-empty-string)
 
 (def RepoRef
   "A reference to a `git_repo` row: its database id as a number or as a
@@ -56,16 +53,16 @@
   the short, human-readable label (unique across repositories) and `:url` the
   git URL or local path the repository lives at."
   [:map
-   [:name non-empty-string]
-   [:url non-empty-string]])
+   [:name util/non-empty-string]
+   [:url util/non-empty-string]])
 
 (def GitRepo
   "A `git_repo` row, as returned by [[create-repo]], [[load-repo]],
   [[select-repo]], and [[list-repos]]."
   [:map
-   [:repoId non-empty-string]
-   [:name non-empty-string]
-   [:url non-empty-string]
+   [:repoId util/non-empty-string]
+   [:name util/non-empty-string]
+   [:url util/non-empty-string]
    [:createdAt {:optional true} [:maybe :string]]
    [:updatedAt {:optional true} [:maybe :string]]])
 
@@ -75,8 +72,8 @@
   branch checked out there, and `:directory` the worktree's path."
   [:map
    [:repoId RepoRef]
-   [:branch non-empty-string]
-   [:directory non-empty-string]])
+   [:branch util/non-empty-string]
+   [:directory util/non-empty-string]])
 
 (def GitWorktree
   "A `git_worktree` row joined to its repository, as returned by
@@ -84,12 +81,12 @@
   [[list-worktrees]]. The repository's name and URL are included so a worktree
   is readable without a second lookup."
   [:map
-   [:worktreeId non-empty-string]
-   [:repoId non-empty-string]
-   [:repoName non-empty-string]
-   [:repoUrl non-empty-string]
-   [:branch non-empty-string]
-   [:directory non-empty-string]
+   [:worktreeId util/non-empty-string]
+   [:repoId util/non-empty-string]
+   [:repoName util/non-empty-string]
+   [:repoUrl util/non-empty-string]
+   [:branch util/non-empty-string]
+   [:directory util/non-empty-string]
    [:createdAt {:optional true} [:maybe :string]]
    [:updatedAt {:optional true} [:maybe :string]]])
 
@@ -273,7 +270,7 @@
 (defn load-repo
   "Return the repository named by `repo-id`, or nil when no such repository is
   stored."
-  {:malli/schema [:-> #'postgres/client-schema #'non-empty-string
+  {:malli/schema [:-> #'postgres/client-schema #'util/non-empty-string
                   [:maybe #'GitRepo]]}
   [client repo-id]
   (let [client (postgres/ready client)]
@@ -285,7 +282,7 @@
 (defn select-repo
   "Return the repository whose human-readable name is `name`, or nil when none
   is stored."
-  {:malli/schema [:-> #'postgres/client-schema #'non-empty-string
+  {:malli/schema [:-> #'postgres/client-schema #'util/non-empty-string
                   [:maybe #'GitRepo]]}
   [client name]
   (some-> (postgres/exec-one! (:datasource (postgres/ready client)) ::select-repo
@@ -315,7 +312,7 @@
 (defn update-repo
   "Replace the name and URL of `repo-id` and return the updated repository, or
   nil when no such repository is stored."
-  {:malli/schema [:-> #'postgres/client-schema #'non-empty-string
+  {:malli/schema [:-> #'postgres/client-schema #'util/non-empty-string
                   #'GitRepoInput [:maybe #'GitRepo]]}
   [client repo-id repo]
   (let [client (postgres/ready client)
@@ -329,7 +326,7 @@
 (defn delete-repo
   "Delete `repo-id` and its worktrees (`git_worktree.git_repo_id` is
   `ON DELETE CASCADE`). Returns true when a repository was removed."
-  {:malli/schema [:-> #'postgres/client-schema #'non-empty-string boolean?]}
+  {:malli/schema [:-> #'postgres/client-schema #'util/non-empty-string boolean?]}
   [client repo-id]
   (let [client   (postgres/ready client)
         id       (row-key repo-id)
@@ -346,7 +343,7 @@
 
 (defn repo-exists?
   "Return true when `repo-id` names a stored repository."
-  {:malli/schema [:-> #'postgres/client-schema #'non-empty-string boolean?]}
+  {:malli/schema [:-> #'postgres/client-schema #'util/non-empty-string boolean?]}
   [client repo-id]
   (let [client (postgres/ready client)]
     (boolean
@@ -361,7 +358,7 @@
   {:malli/schema [:function
                   [:=> [:cat #'postgres/client-schema]
                    [:vector #'GitWorktree]]
-                  [:=> [:cat #'postgres/client-schema #'non-empty-string]
+                  [:=> [:cat #'postgres/client-schema #'util/non-empty-string]
                    [:vector #'GitWorktree]]]}
   ([client]
    (mapv row->worktree
@@ -378,7 +375,7 @@
 (defn load-worktree
   "Return the worktree named by `worktree-id`, or nil when no such worktree is
   stored."
-  {:malli/schema [:-> #'postgres/client-schema #'non-empty-string
+  {:malli/schema [:-> #'postgres/client-schema #'util/non-empty-string
                   [:maybe #'GitWorktree]]}
   [client worktree-id]
   (let [client (postgres/ready client)]
@@ -388,7 +385,7 @@
 (defn find-worktree
   "Return the worktree stored for `directory`, or nil when no worktree lives
   there."
-  {:malli/schema [:-> #'postgres/client-schema #'non-empty-string
+  {:malli/schema [:-> #'postgres/client-schema #'util/non-empty-string
                   [:maybe #'GitWorktree]]}
   [client directory]
   (some-> (postgres/exec-one! (:datasource (postgres/ready client)) ::find-worktree
@@ -425,7 +422,7 @@
 (defn update-worktree
   "Replace the repository, branch, and directory of `worktree-id` and return
   the updated worktree, or nil when no such worktree is stored."
-  {:malli/schema [:-> #'postgres/client-schema #'non-empty-string
+  {:malli/schema [:-> #'postgres/client-schema #'util/non-empty-string
                   #'GitWorktreeInput [:maybe #'GitWorktree]]}
   [client worktree-id worktree]
   (let [client   (postgres/ready client)
@@ -442,7 +439,7 @@
 
 (defn delete-worktree
   "Delete `worktree-id`. Returns true when a worktree was removed."
-  {:malli/schema [:-> #'postgres/client-schema #'non-empty-string boolean?]}
+  {:malli/schema [:-> #'postgres/client-schema #'util/non-empty-string boolean?]}
   [client worktree-id]
   (let [client   (postgres/ready client)
         id       (row-key worktree-id)

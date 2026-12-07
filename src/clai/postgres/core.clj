@@ -82,24 +82,20 @@
 ;; Schemas
 ;; ---------------------------------------------------------------------------
 
-(def non-empty-string
-  "A string of at least one character."
-  util/non-empty-string)
-
 (def client-options
   "Options accepted by [[make-client]]."
   [:map
-   [:url {:optional true} non-empty-string]
-   [:host {:optional true} non-empty-string]
+   [:url {:optional true} util/non-empty-string]
+   [:host {:optional true} util/non-empty-string]
    [:port {:optional true} [:int {:min 1 :max 65535}]]
-   [:database {:optional true} non-empty-string]
+   [:database {:optional true} util/non-empty-string]
    [:user {:optional true} [:maybe :string]]
    [:password {:optional true} [:maybe :string]]
    [:ssl-mode {:optional true}
     [:enum "disable" "allow" "prefer" "require" "verify-ca" "verify-full"]]
    [:connect-timeout {:optional true} pos-int?]
    [:socket-timeout {:optional true} pos-int?]
-   [:application-name {:optional true} non-empty-string]
+   [:application-name {:optional true} util/non-empty-string]
    [:datasource {:optional true} [:fn #(instance? DataSource %)]]])
 
 (def client-schema

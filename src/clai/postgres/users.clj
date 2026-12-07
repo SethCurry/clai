@@ -31,6 +31,7 @@
       (users/revoke-token client (:token session))    ; => true"
   (:require [clai.daemon.auth :as auth]
             [clai.postgres.core :as postgres]
+            [clai.util :as util]
             [clojure.string :as str]
             [taoensso.telemere :as tel]))
 
@@ -38,30 +39,26 @@
 ;; Schemas
 ;; ---------------------------------------------------------------------------
 
-(def non-empty-string
-  "A string of at least one character."
-  postgres/non-empty-string)
-
 (def User
   "A user account as exposed to the API: its id (always a string) and name.
   The password digest is never returned."
   [:map
-   [:userId non-empty-string]
-   [:username non-empty-string]])
+   [:userId util/non-empty-string]
+   [:username util/non-empty-string]])
 
 (def Credentials
   "A username and password submitted at login, or accepted by
   [[create-user!]]."
   [:map
-   [:username non-empty-string]
-   [:password non-empty-string]])
+   [:username util/non-empty-string]
+   [:password util/non-empty-string]])
 
 (def IssuedToken
   "The result of [[issue-token]]: the token to hand to the browser, and when
   it stops working."
   [:map
    [:token #'auth/Token]
-   [:expiresAt non-empty-string]])
+   [:expiresAt util/non-empty-string]])
 
 (def AuthService
   "The authentication operations `clai.daemon.http` calls, bound to one
@@ -71,11 +68,11 @@
   session for a user id, `:resolve-token` finds the user behind a presented
   token, and `:revoke-token` ends that session."
   [:map
-   [:authenticate [:=> [:cat non-empty-string non-empty-string]
+   [:authenticate [:=> [:cat util/non-empty-string util/non-empty-string]
                    [:maybe User]]]
-   [:issue-token [:=> [:cat non-empty-string] IssuedToken]]
-   [:resolve-token [:=> [:cat non-empty-string] [:maybe User]]]
-   [:revoke-token [:=> [:cat non-empty-string] boolean?]]])
+   [:issue-token [:=> [:cat util/non-empty-string] IssuedToken]]
+   [:resolve-token [:=> [:cat util/non-empty-string] [:maybe User]]]
+   [:revoke-token [:=> [:cat util/non-empty-string] boolean?]]])
 
 ;; ---------------------------------------------------------------------------
 ;; Input normalization and row conversion
@@ -83,7 +80,7 @@
 
 (defn- blank->nil
   "`value` trimmed, or nil when it is nil or blank."
-  {:malli/schema [:-> :any [:maybe non-empty-string]]}
+  {:malli/schema [:-> :any [:maybe util/non-empty-string]]}
   [value]
   (let [text (some-> value str str/trim)]
     (when-not (str/blank? text) text)))
@@ -242,7 +239,7 @@
   The token is returned once, in `:token`; `:expiresAt` is the expiry the
   database recorded (`clai.daemon.auth/token-ttl-seconds` from now). Expired
   tokens are deleted along the way."
-  {:malli/schema [:-> #'postgres/client-schema non-empty-string #'IssuedToken]}
+  {:malli/schema [:-> #'postgres/client-schema util/non-empty-string #'IssuedToken]}
   [client user-id]
   (let [datasource (:datasource (postgres/ready client))
         user-id    (or (row-key user-id)
@@ -259,7 +256,7 @@
 
 (defn resolve-token
   "The user behind `token`, or nil when it is unknown, revoked, or expired."
-  {:malli/schema [:-> #'postgres/client-schema non-empty-string
+  {:malli/schema [:-> #'postgres/client-schema util/non-empty-string
                   [:maybe #'User]]}
   [client token]
   (some-> (postgres/exec-one! (:datasource (postgres/ready client))
@@ -270,7 +267,7 @@
 (defn revoke-token
   "Delete `token`, logging that session out. Returns true when a live session
   was removed."
-  {:malli/schema [:-> #'postgres/client-schema non-empty-string boolean?]}
+  {:malli/schema [:-> #'postgres/client-schema util/non-empty-string boolean?]}
   [client token]
   (pos? (postgres/updated-count
          (postgres/exec-one! (:datasource (postgres/ready client))

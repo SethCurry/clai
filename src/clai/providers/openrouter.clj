@@ -43,16 +43,12 @@
 ;; Schemas
 ;; ---------------------------------------------------------------------------
 
-(def non-empty-string
-  "A string of at least one character."
-  util/non-empty-string)
-
 (def OpenRouterClient
   "The OpenRouter `Client` record."
   [:map
    [:provider [:= :openrouter]]
    [:api-key [:maybe :string]]
-   [:base-url non-empty-string]
+   [:base-url util/non-empty-string]
    [:timeout pos-int?]
    [:referer {:optional true} [:maybe :string]]
    [:title {:optional true} [:maybe :string]]])
@@ -61,7 +57,7 @@
   "Options accepted by [[make-client]]."
   [:map
    [:api-key {:optional true} [:maybe :string]]
-   [:base-url {:optional true} non-empty-string]
+   [:base-url {:optional true} util/non-empty-string]
    [:timeout {:optional true} pos-int?]
    [:referer {:optional true} [:maybe :string]]
    [:title {:optional true} [:maybe :string]]])
@@ -69,7 +65,7 @@
 (def chat-message
   "One entry of a chat-completions `:messages` vector."
   [:map
-   [:role non-empty-string]
+   [:role util/non-empty-string]
    [:content {:optional true} [:maybe [:or :string [:sequential :map]]]]
    [:tool_call_id {:optional true} [:maybe :string]]
    [:tool_calls {:optional true} [:sequential :map]]
@@ -80,7 +76,7 @@
   Keys beyond these (`:temperature`, `:max_tokens`, `:reasoning`, ...) are
   forwarded verbatim, matching OpenRouter's pass-through behaviour."
   [:map
-   [:model non-empty-string]
+   [:model util/non-empty-string]
    [:messages [:sequential chat-message]]
    [:tools {:optional true} [:sequential [:map]]]
    [:stream {:optional true} boolean?]])
@@ -265,7 +261,7 @@
   some upstream providers) and the agent's `chat-opts` are translated by
   [[chat-options]]."
   {:malli/schema [:-> [:map
-                       [:model non-empty-string]
+                       [:model util/non-empty-string]
                        [:history [:sequential :map]]
                        [:tools {:optional true} [:sequential :map]]
                        [:chat-opts {:optional true} [:map]]]

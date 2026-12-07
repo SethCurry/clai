@@ -64,6 +64,7 @@
   require its own namespaces from the jar as well as `clai` namespaces from the
   parent class path."
   (:require [clai.postgres.core :as postgres]
+            [clai.util :as util]
             [clojure.java.io :as io]
             [taoensso.telemere :as tel])
   (:import [java.net URL URLClassLoader]))
@@ -97,10 +98,10 @@
   whether any of its hooks are registered (`:loaded`) and which hook names
   those are (`:hooks`). This is the shape the plugins UI shows."
   [:map
-   [:pluginId postgres/non-empty-string]
-   [:name postgres/non-empty-string]
-   [:jarPath postgres/non-empty-string]
-   [:entryNamespace postgres/non-empty-string]
+   [:pluginId util/non-empty-string]
+   [:name util/non-empty-string]
+   [:jarPath util/non-empty-string]
+   [:entryNamespace util/non-empty-string]
    [:config [:map]]
    [:enabled boolean?]
    [:priority int?]
@@ -113,7 +114,7 @@
   "A plugin accepted by [[register!]]. Only `:name` is required; the other
   fields are optional so callers can register hooks directly from a REPL."
   [:map
-   [:name postgres/non-empty-string]
+   [:name util/non-empty-string]
    [:pluginId {:optional true} [:maybe [:or :string :int]]]
    [:jarPath {:optional true} [:maybe :string]]
    [:entryNamespace {:optional true} [:maybe :string]]

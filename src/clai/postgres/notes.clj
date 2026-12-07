@@ -54,6 +54,7 @@
       (notes/load-note client (:noteId ranking)) ; => backlinks [links id]
       (notes/search-notes client {:q \"ranked\"})"
   (:require [clai.postgres.core :as postgres]
+            [clai.util :as util]
             [clojure.string :as str]
             [taoensso.telemere :as tel]))
 
@@ -61,24 +62,20 @@
 ;; Schemas
 ;; ---------------------------------------------------------------------------
 
-(def non-empty-string
-  "A string of at least one character."
-  postgres/non-empty-string)
-
 (def NoteInput
   "A note accepted by [[create-note]] and [[update-note]]: a mandatory `:title`
   and `:content`. A note links to others by writing their titles as
   `[[Title]]` in its content; there is no separate link field."
   [:map
-   [:title non-empty-string]
-   [:content non-empty-string]])
+   [:title util/non-empty-string]
+   [:content util/non-empty-string]])
 
 (def Note
   "A `note` row, as returned by [[list-notes]] and [[search-notes]]."
   [:map
-   [:noteId non-empty-string]
-   [:title non-empty-string]
-   [:content non-empty-string]
+   [:noteId util/non-empty-string]
+   [:title util/non-empty-string]
+   [:content util/non-empty-string]
    [:createdAt {:optional true} [:maybe :string]]
    [:updatedAt {:optional true} [:maybe :string]]])
 
@@ -87,11 +84,11 @@
   and [[update-note]]. `:links` are the ids of the notes its content references
   with `[[Title]]`, `:backlinks` the ids of the notes that reference it."
   [:map
-   [:noteId non-empty-string]
-   [:title non-empty-string]
-   [:content non-empty-string]
-   [:links [:vector non-empty-string]]
-   [:backlinks [:vector non-empty-string]]
+   [:noteId util/non-empty-string]
+   [:title util/non-empty-string]
+   [:content util/non-empty-string]
+   [:links [:vector util/non-empty-string]]
+   [:backlinks [:vector util/non-empty-string]]
    [:createdAt {:optional true} [:maybe :string]]
    [:updatedAt {:optional true} [:maybe :string]]])
 
@@ -99,7 +96,7 @@
   "Options for [[search-notes]]: the query `:q`, and how many matches to
   return as `:limit` (default [[default-search-limit]])."
   [:map
-   [:q non-empty-string]
+   [:q util/non-empty-string]
    [:limit {:optional true} pos-int?]])
 
 (def ^:private default-search-limit
@@ -112,7 +109,7 @@
 
 (defn- blank->nil
   "`value` trimmed, or nil when it is nil or blank."
-  {:malli/schema [:-> :any [:maybe non-empty-string]]}
+  {:malli/schema [:-> :any [:maybe util/non-empty-string]]}
   [value]
   (let [text (some-> value str str/trim)]
     (when-not (str/blank? text) text)))
@@ -171,7 +168,7 @@
 (defn ^:no-doc link-titles
   "The titles `content` links to with the `[[Title]]` syntax, trimmed, in
   first-appearance order and without duplicates."
-  {:malli/schema [:-> [:maybe :string] [:vector non-empty-string]]}
+  {:malli/schema [:-> [:maybe :string] [:vector util/non-empty-string]]}
   [content]
   (->> (re-seq note-link-re (str content))
        (map (comp str/trim second))
@@ -182,7 +179,7 @@
 (defn- title-key
   "The key two titles are compared by: trimmed and lower-cased, so `[[BM25]]`
   names a note titled \"bm25\"."
-  {:malli/schema [:-> :any [:maybe non-empty-string]]}
+  {:malli/schema [:-> :any [:maybe util/non-empty-string]]}
   [title]
   (some-> title str str/trim str/lower-case not-empty))
 
@@ -328,7 +325,7 @@
   "Throw when another note already has `title`, compared the way links resolve
   titles. `note-id` is the note being updated, or nil when creating one."
   {:malli/schema [:-> [:fn #(instance? javax.sql.DataSource %)]
-                  non-empty-string [:maybe pos-int?] :nil]}
+                  util/non-empty-string [:maybe pos-int?] :nil]}
   [datasource title note-id]
   (when-let [row (postgres/exec-one! datasource ::title-taken title-taken-sql
                                      [title (or note-id 0)])]
@@ -359,7 +356,7 @@
 (defn load-note
   "Return the note named by `note-id` with its links and backlinks, or nil when
   no such note is stored."
-  {:malli/schema [:-> #'postgres/client-schema #'non-empty-string
+  {:malli/schema [:-> #'postgres/client-schema #'util/non-empty-string
                   [:maybe #'NoteDetail]]}
   [client note-id]
   (when-let [id (row-key note-id)]
@@ -396,7 +393,7 @@
   `note` is validated with [[NoteInput]]. The note's links are whatever its new
   content references with `[[Title]]`, and its title must not match another
   note's title."
-  {:malli/schema [:-> #'postgres/client-schema #'non-empty-string
+  {:malli/schema [:-> #'postgres/client-schema #'util/non-empty-string
                   #'NoteInput [:maybe #'NoteDetail]]}
   [client note-id note]
   (let [note (prepare-note note)]
@@ -416,7 +413,7 @@
 
 (defn delete-note
   "Delete `note-id`. Returns true when a note was removed."
-  {:malli/schema [:-> #'postgres/client-schema #'non-empty-string boolean?]}
+  {:malli/schema [:-> #'postgres/client-schema #'util/non-empty-string boolean?]}
   [client note-id]
   (let [deleted? (boolean
                   (when-let [id (row-key note-id)]
