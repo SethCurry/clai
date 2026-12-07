@@ -1,12 +1,12 @@
-(ns clai.shell.cli
+(ns clai.shell.modules.cli
   "Shared REPL-friendly helpers for driving command-line programs.
 
   This is the process plumbing used by the program-specific namespaces such as
-  `clai.shell.git`, `clai.shell.task`, and `clai.shell.docker`. The core primitive
-  is [[run]]: it
-  starts a program directly (never through a shell), captures stdout and
-  stderr separately, and returns a result map without throwing when the
-  program exits non-zero:
+  `clai.shell.modules.git`, `clai.shell.modules.task`, and
+  `clai.shell.modules.docker`. The core primitive is [[run]]: it starts a
+  program directly (never through a shell), captures stdout and stderr
+  separately, and returns a result map without throwing when the program exits
+  non-zero:
 
       (run \"git\" [\"status\" \"--short\"] {:dir \"/path/to/repo\"})
       ;; => {:command [\"git\" \"status\" \"--short\"]
@@ -94,9 +94,10 @@
 (defn- namespace-cwd-var
   "The `*cwd*` Var interned in the calling namespace, or nil.
 
-  Session namespaces have their own `*cwd*`. The shared `clai.shell.cli` Var
-  of the same name is the process-wide fallback, not a namespace cwd, so it
-  is excluded even when this is called from that namespace."
+  Session namespaces have their own `*cwd*`. The shared
+  `clai.shell.modules.cli` Var of the same name is the process-wide fallback,
+  not a namespace cwd, so it is excluded even when this is called from that
+  namespace."
   []
   (let [v (get (ns-interns *ns*) cwd-var-name)]
     (when (and (var? v) (not (identical? v #'*cwd*)))
@@ -155,10 +156,10 @@
 
   Unlike `binding`, the change is written to the root of the selected `*cwd*`
   Var and so persists for later commands in this namespace, including the
-  program-specific namespaces such as `clai.shell.git`. A `binding` around the
-  call still shadows the new root until it is popped. With no argument the
-  directory changes to the user's home directory. Returns the new working
-  directory as an absolute path.
+  program-specific namespaces such as `clai.shell.modules.git`. A `binding`
+  around the call still shadows the new root until it is popped. With no
+  argument the directory changes to the user's home directory. Returns the new
+  working directory as an absolute path.
 
       (cd \"/repo\")   ;=> \"/repo\"
       (cd \"src\")     ;=> \"/repo/src\"

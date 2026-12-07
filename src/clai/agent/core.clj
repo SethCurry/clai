@@ -5,7 +5,7 @@
   [[make-agent]] builds a plain configuration map that answers prompts with a
   chat model from one of the providers in `clai.providers.core` (Ollama or
   OpenRouter), persists sessions in PostgreSQL via
-  `clai.postgres.sessions`, and executes model tool calls through its
+  `clai.session.store`, and executes model tool calls through its
   own per-agent tool registry from `clai.agent.tools.registry`.
 
   A prompt runs through [[run-prompt!]], which appends it to the session and
@@ -14,20 +14,20 @@
   are executed against the agent's registry and recorded, and the loop
   repeats until the model produces a final text reply (or the configured
   tool-round cap is reached). Tool activity and model reasoning stream to the
-  caller as event-shaped maps from `clai.agent.events`.
+  caller as event-shaped maps from `clai.session.events`.
 
   The storage-facing operations are functions of the agent map too, each in
   its own namespace:
 
-    * `clai.postgres.sessions` -- create, load, list, rename, resume,
-                                       and delete sessions.
-    * `clai.agent.titles`     -- automatic titles for new sessions, from
+    * `clai.session.operations` -- create, load, list, rename, resume,
+                                       delete, and report usage for sessions.
+    * `clai.session.titles`     -- automatic titles for new sessions, from
                                  their first message.
     * `clai.agent.configs`    -- stored per-session agent configurations.
     * `clai.postgres.plugins` -- the plugins installed in PostgreSQL.
     * `clai.lib.git`          -- registered git repositories and worktrees.
-    * `clai.shell.notes`      -- stored notes and their BM25 search.
-    * `clai.agent.stats`     -- usage statistics about sessions and tools.
+    * `clai.shell.modules.notes` -- stored notes and their BM25 search.
+    * `clai.session.store`  -- the session rows and their event log.
 
   Supporting pieces the loop leans on:
 
@@ -41,7 +41,7 @@
     * `clai.providers.messages`     -- normalized assistant messages
                                               and tool-call helpers.
     * `clai.providers.ollama.prompt` -- prompt/history conversion.
-    * `clai.agent.compaction`             -- summarizing a session's
+    * `clai.session.compaction`             -- summarizing a session's
                                               conversation once its history
                                               outgrows a token budget.
     * `clai.agent.resources`              -- resource blocks rendered as text
@@ -55,13 +55,13 @@
   (:require [clai.agent.chat :as chat]
             [clai.providers.core :as providers]
             [clai.providers.ollama.prompt :as ollama-prompt]
-            [clai.agent.titles :as titles]
+            [clai.session.titles :as titles]
             [clai.agent.tools.builtin :as tools-builtin]
             [clai.agent.tools.registry :as tools-registry]
             [clai.config :as config]
             [clai.postgres.configs :as agent-configs]
-            [clai.postgres.sessions :as sessions]
-            [clai.agent.events :as events]
+            [clai.session.store :as sessions]
+            [clai.session.events :as events]
             [clai.plugins :as plugins]
             [clai.util :as util]
             [taoensso.telemere :as tel]))
@@ -195,7 +195,7 @@
   OpenRouter model and back just by changing its configuration.
 
   An untitled session's first prompt also names the session: the model is
-  asked directly for a 1 to 5 word title (see `clai.agent.titles`), the title
+  asked directly for a 1 to 5 word title (see `clai.session.titles`), the title
   is stored on the session row, and the renamed summary is relayed through
   `:on-title`. That request is not part of the conversation, so the session
   history is exactly what the prompt and the reply put there.
@@ -364,7 +364,7 @@
     :postgres       the `clai.postgres.core/Client` used for session storage.
                     Defaults to one built from `cfg`'s `:postgres` sub-map and
                     the environment. The storage schema is created lazily on
-                    the first session operation (`clai.postgres.sessions`
+                    the first session operation (`clai.session.store`
                     ensures it).
     :plugins        plugin names (or ids) active for the agent's sessions, or
                     nil for every enabled plugin. Defaults to `cfg`'s
@@ -372,7 +372,7 @@
 
   Sessions are compacted when their history is estimated to be over the
   token budget `cfg`'s `:compact-after-tokens` names (250000 by default, 0 to
-  disable); see `clai.agent.compaction`. A stored agent configuration can
+  disable); see `clai.session.compaction`. A stored agent configuration can
   override that budget per session.
 
   A new session can select a stored `agent_config` with `:configId`. That

@@ -1,4 +1,4 @@
-(ns clai.shell.docker
+(ns clai.shell.modules.docker
   "REPL-friendly helpers for driving the `docker` CLI.
 
   The core primitive is [[run]]. It starts `docker` directly (never through a
@@ -35,8 +35,9 @@
   The working directory is virtual and shared with the other CLI helper
   namespaces. It comes from `:dir`, then the calling namespace's own `*cwd*`
   (each session namespace created by `clai.repl` has one), then the
-  process-wide `clai.shell.cli/*cwd*`, then the JVM's working directory, so it
-  matters for relative bind mounts, build contexts, and compose files:
+  process-wide `clai.shell.modules.cli/*cwd*`, then the JVM's working
+  directory, so it matters for relative bind mounts, build contexts, and
+  compose files:
 
       (binding [*cwd* \"/project\"]        ; in a session namespace
         (build \".\" {:tag \"my-app:dev\"}))
@@ -55,10 +56,10 @@
   docker flag is not wrapped by a dedicated option, and list helpers accept
   `:filter` as either a string, a sequence of strings, or a map of
   `key value` pairs. Commands use the shared timeout
-  (`clai.shell.cli/*timeout-ms*`, 30 seconds by default)."
+  (`clai.shell.modules.cli/*timeout-ms*`, 30 seconds by default)."
   (:refer-clojure :exclude [run!])
   (:require [cheshire.core :as json]
-            [clai.shell.cli :as cli]
+            [clai.shell.modules.cli :as cli]
             [clojure.string :as str]))
 
 ;; ---------------------------------------------------------------------------

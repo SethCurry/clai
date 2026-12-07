@@ -1,6 +1,6 @@
 (ns clai.providers.ollama.schemas
   "Malli schemas and request validation for the Ollama client."
-  (:require [clai.agent.events :as events]
+  (:require [clai.session.events :as events]
             [clai.util :as util])
   (:import [java.io InputStream]
            [java.net URL]))
@@ -81,13 +81,13 @@
   [:map])
 
 (def tool-call
-  "Tool activity: either the canonical `clai.agent.events/ToolCallContent`
+  "Tool activity: either the canonical `clai.session.events/ToolCallContent`
   recorded in the event log, or a raw Ollama `tool_calls` entry."
   [:or #'events/ToolCallContent #'OllamaToolCall])
 
 (def ChatContent
   "Chat message content: either Ollama's wire-format string or the canonical
-  event content list (`clai.agent.events/ContentList`)."
+  event content list (`clai.session.events/ContentList`)."
   [:or string? #'events/ContentList])
 
 (def chat-message

@@ -11,7 +11,8 @@
             [clai.daemon.files :as files]
             [clai.daemon.http.request :as request]
             [clai.postgres.plugins :as plugins]
-            [clai.postgres.sessions :as session]))
+            [clai.session.namespace :as session-ns]
+            [clai.session.operations :as session]))
 
 ;; ---------------------------------------------------------------------------
 ;; Session helpers
@@ -33,7 +34,7 @@
   {:malli/schema [:-> :map [:or :string :int] [:maybe :map]]}
   [agent session-id]
   (when-let [loaded (session/load-session! agent {:sessionId (str session-id)})]
-    (session/build! {:session {:sessionId (str (:sessionId loaded))
+    (session-ns/build! {:session {:sessionId (str (:sessionId loaded))
                               :cwd       (:cwd loaded)}})
     (assoc (session-summary loaded)
            :updates (ollama-prompt/history->updates (:history loaded)))))

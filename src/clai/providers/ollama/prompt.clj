@@ -1,7 +1,7 @@
 (ns clai.providers.ollama.prompt
   "Conversion between event-shaped prompts/history and chat messages.
 
-  Prompts use the content vocabulary from `clai.agent.events` and may include
+  Prompts use the content vocabulary from `clai.session.events` and may include
   resource blocks. Chat models only accept text, so this namespace flattens
   those parts into `{:role ... :content ...}` maps and turns persisted history
   back into event-shaped updates for the REPL and the web UI.
@@ -13,8 +13,8 @@
   The namespace keeps its `ollama` name because the shape is Ollama's."
   (:require [clai.providers.messages :as messages]
             [clai.agent.resources :as resources]
-            [clai.agent.compaction :as compaction]
-            [clai.agent.events :as events]
+            [clai.session.compaction :as compaction]
+            [clai.session.events :as events]
             [clojure.string :as str]))
 
 ;; ---------------------------------------------------------------------------

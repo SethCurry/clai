@@ -1,11 +1,11 @@
-(ns clai.shell.help
+(ns clai.shell.modules.help
   "REPL help for the shell integration helpers.
 
   [[help]] prints a Var's docstring and call signatures, so a REPL user can
   look up a helper without leaving the REPL:
 
       (help git/commit)
-      ;; clai.shell.git/commit (function)
+      ;; clai.shell.modules.git/commit (function)
       ;;   (commit message)
       ;;   (commit message opts)
       ;;
@@ -24,7 +24,7 @@
   the names of its public Vars, which is how each integration documents its
   options and lists what it offers:
 
-      (help clai.shell.git)
+      (help clai.shell.modules.git)
 
   [[help!]] behaves the same, and called with no argument it lists the current
   namespace, which is handy for exploring a session:
@@ -231,7 +231,7 @@
 
       (help git/commit)
       (help cli/*cwd*)
-      (help clai.shell.git)
+      (help clai.shell.modules.git)
 
   `sym` is normally an unquoted symbol, which is resolved in the calling
   namespace while the form is compiled (aliases included). A quoted symbol, a

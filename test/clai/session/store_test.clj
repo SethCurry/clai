@@ -1,8 +1,8 @@
-(ns clai.postgres.sessions-test
+(ns clai.session.store-test
   (:require [clojure.test :refer :all]
             [clai.postgres.core :as pg]
-            [clai.postgres.sessions :as sessions]
-            [clai.agent.compaction :as compaction]
+            [clai.session.store :as sessions]
+            [clai.session.compaction :as compaction]
             [clai.test-support :refer [quiet-logs]]))
 
 ;; ---------------------------------------------------------------------------
@@ -40,7 +40,7 @@
 ;; database. Run them with, for example:
 ;;
 ;;   CLAI_TEST_POSTGRES_URL=jdbc:postgresql://localhost:5432/clai \
-;;     lein test clai.postgres.core-test clai.postgres.sessions-test
+;;     lein test clai.postgres.core-test clai.session.store-test
 
 (deftest session-round-trip
   (if-let [url (System/getenv "CLAI_TEST_POSTGRES_URL")]

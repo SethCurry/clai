@@ -3,7 +3,7 @@
   session.
 
   A session's code runs in the session's own namespace, `sessions.<id>` (see
-  `clai.postgres.sessions`), which is seeded from the public Vars and
+  `clai.session.store`), which is seeded from the public Vars and
   aliases of this namespace -- so the helpers below are what an agent finds
   wherever it evaluates. `eval_clojure` falls back to this namespace itself
   for a call that runs outside a session, such as one made from a plain REPL.
@@ -40,7 +40,7 @@
   (:require [clai.agent.tools.builtin.eval :as eval]
             [clai.agent.tools.registry :as registry]
             [clai.daemon.namespaces :as clj]
-            [clai.postgres.sessions :as sessions]
+            [clai.session.store :as sessions]
             [clai.plugins :as plugins]
             [clai.util :as util]
             [cheshire.core :as json]
@@ -143,7 +143,7 @@
 
 (defn history
   "This session's stored conversation, oldest first, as the provider-neutral
-  message maps `clai.postgres.sessions` keeps: the user prompts, the
+  message maps `clai.session.store` keeps: the user prompts, the
   assistant's replies and tool calls, and every tool result.
 
   Returns nil when the call has no session or no database client."

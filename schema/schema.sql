@@ -17,7 +17,7 @@ CREATE TABLE IF NOT EXISTS agent_config (
     system_prompt TEXT,
     max_tool_rounds INT,
     -- Token budget for the session's history; once it is estimated to be over
-    -- this, `clai.agent.compaction` summarizes the older messages. NULL falls
+    -- this, `clai.session.compaction` summarizes the older messages. NULL falls
     -- back to the daemon's budget, 0 disables compaction.
     compact_after_tokens INT,
     think BOOLEAN,
@@ -111,8 +111,8 @@ $$;
 -- those earlier messages, appends the summary to the session's system prompt,
 -- and keeps only the last `content.keep` messages verbatim (the turn that was
 -- in progress when the session was compacted). Compacting a session therefore
--- never rewrites or deletes the log; see `clai.agent.compaction` for the
--- payload and `clai.postgres.sessions` for the read that applies it.
+-- never rewrites or deletes the log; see `clai.session.compaction` for the
+-- payload and `clai.session.store` for the read that applies it.
 CREATE TABLE IF NOT EXISTS agent_session_event (
     id SERIAL PRIMARY KEY,
     event_type agent_session_event_type_t NOT NULL,

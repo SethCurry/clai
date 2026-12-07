@@ -4,7 +4,7 @@
   The client owns no global connection or mutable state: requiring this
   namespace has no side effects. Call [[make-client]] (or [[open]]) to build a
   client, then pass it to the functions here or to the session storage in
-  `clai.postgres.sessions`.
+  `clai.session.store`.
 
   ## Connections
 
@@ -119,7 +119,7 @@
   "Validate `value` against `schema`, returning `value` when valid or throwing
   an `ex-info` with a human-readable malli explanation otherwise.
 
-  Shared with `clai.postgres.sessions`."
+  Shared with `clai.session.store`."
   [schema value fn-name]
   (if-let [errors (and schema (m/explain schema value))]
     (let [explained (me/humanize errors)]
@@ -481,7 +481,7 @@
   "Ensure the storage tables exist for `client` (once per client) and return
   it unchanged.
 
-  Shared with `clai.postgres.sessions`, `.git`, and `.notes`."
+  Shared with `clai.session.store`, `.git`, and `.notes`."
   {:malli/schema [:-> #'client-schema #'client-schema]}
   [client]
   (when-not (contains? @schema-ready client)
@@ -496,7 +496,7 @@
 ;; ---------------------------------------------------------------------------
 ;;
 ;; The `^:no-doc` functions here and in the next section are the shared
-;; plumbing used by this namespace and by `clai.postgres.sessions`.
+;; plumbing used by this namespace and by `clai.session.store`.
 
 (def ^:private row-opts
   {:builder-fn rs/as-unqualified-kebab-maps})

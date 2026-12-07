@@ -1,7 +1,7 @@
-(ns clai.shell.docker-test
-  "Tests for the Docker CLI helpers in `clai.shell.docker`."
-  (:require [clai.shell.cli :as cli]
-            [clai.shell.docker :as docker]
+(ns clai.shell.modules.docker-test
+  "Tests for the Docker CLI helpers in `clai.shell.modules.docker`."
+  (:require [clai.shell.modules.cli :as cli]
+            [clai.shell.modules.docker :as docker]
             [clojure.java.io :as io]
             [clojure.string :as str]
             [clojure.test :refer :all])

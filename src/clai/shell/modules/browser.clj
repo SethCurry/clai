@@ -1,4 +1,4 @@
-(ns clai.shell.browser
+(ns clai.shell.modules.browser
   "REPL-friendly helpers for opening a URL in the user's web browser.
 
   [[browse]] starts the browser named by the `BROWSER` environment variable,
@@ -28,8 +28,8 @@
   The browser is launched detached by default: [[browse]] returns as soon as
   the process starts, so a browser that stays open does not hold up the REPL.
   Pass `:wait? true` to wait for it instead and get the usual
-  [[clai.shell.cli/run]] result map, which is useful for command-line browsers
-  or tests. [[browse!]] is [[browse]] plus a failure check.
+  [[clai.shell.modules.cli/run]] result map, which is useful for command-line
+  browsers or tests. [[browse!]] is [[browse]] plus a failure check.
 
   Options:
 
@@ -43,7 +43,7 @@
   In `:wait?` mode the result map contains `:command`, `:dir`, `:exit`,
   `:out`, `:err`, `:success?`, and `:timed-out?`, plus `:url`. The detached
   result contains `:command`, `:dir`, `:url`, `:pid`, and `:detached?`."
-  (:require [clai.shell.cli :as cli]
+  (:require [clai.shell.modules.cli :as cli]
             [clojure.string :as str])
   (:import [java.lang ProcessBuilder$Redirect]))
 
@@ -71,7 +71,7 @@
 
 (defn- env-browser
   "The `BROWSER` value, after applying `opts`' `:env` overrides (a nil value
-  removes the variable, matching [[clai.shell.cli/run]])."
+  removes the variable, matching [[clai.shell.modules.cli/run]])."
   [opts]
   (let [value (reduce-kv (fn [current k v]
                            (if (= "BROWSER" (cli/arg->string k))

@@ -5,14 +5,13 @@
   Ring response; `clai.daemon.http.routing` decides which one runs. The
   resources' conventional list/create/read/update/delete handlers are built by
   `crud-routes` in that namespace instead, from the specs it holds."
-  (:require [clai.agent.stats :as stats]
-            [clai.daemon.http.request :as request]
+  (:require [clai.daemon.http.request :as request]
             [clai.daemon.http.resources :as resources]
             [clai.daemon.http.response :as response]
             [clai.daemon.http.state :as state]
             [clai.daemon.namespaces :as namespaces]
-            [clai.postgres.sessions :as session]
-            [clai.shell.notes :as notes]
+            [clai.session.operations :as session]
+            [clai.shell.modules.notes :as notes]
             [clai.util :as util]
             [clojure.string :as str]))
 
@@ -170,7 +169,7 @@
   {:malli/schema [:-> #'state/RouteContext #'response/Response]}
   [{:keys [agent]}]
   (response/json-response 200
-                          (:overview (stats/usage-stats! agent {}))))
+                          (:overview (session/usage-stats! agent {}))))
 
 (defn stats-tools-handler
   "Report per-tool usage: call counts, sessions reached, and character
@@ -178,7 +177,7 @@
   {:malli/schema [:-> #'state/RouteContext #'response/Response]}
   [{:keys [agent]}]
   (response/json-response 200
-                          (select-keys (stats/usage-stats! agent {}) [:tools])))
+                          (select-keys (session/usage-stats! agent {}) [:tools])))
 
 (defn stats-sessions-handler
   "Report per-session activity: prompts, replies, tool calls, and the
@@ -186,4 +185,4 @@
   {:malli/schema [:-> #'state/RouteContext #'response/Response]}
   [{:keys [agent]}]
   (response/json-response 200
-                          (select-keys (stats/usage-stats! agent {}) [:sessions])))
+                          (select-keys (session/usage-stats! agent {}) [:sessions])))

@@ -1,7 +1,7 @@
-(ns clai.shell.browser-test
-  "Tests for the browser launcher in `clai.shell.browser`."
-  (:require [clai.shell.browser :as browser]
-            [clai.shell.cli :as cli]
+(ns clai.shell.modules.browser-test
+  "Tests for the browser launcher in `clai.shell.modules.browser`."
+  (:require [clai.shell.modules.browser :as browser]
+            [clai.shell.modules.cli :as cli]
             [clojure.java.io :as io]
             [clojure.string :as str]
             [clojure.test :refer :all])

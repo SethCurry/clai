@@ -14,7 +14,7 @@
   [[load-plugin]], [[select-plugin]], [[create-plugin]], [[update-plugin]], and
   [[delete-plugin]] -- take a `clai.postgres.core/Client` as their first
   argument and ensure the storage schema exists on first use, like
-  `clai.postgres.configs` and `clai.postgres.sessions`.
+  `clai.postgres.configs` and `clai.session.store`.
 
   The installed-plugin operations the daemon's HTTP layer and the REPL dispatch
   on -- [[list-plugins!]], [[load-plugin!]], [[create-plugin!]],

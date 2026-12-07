@@ -288,10 +288,10 @@ registry), a plugin hook, or a shell helper.
 
 ### Tools are thin wrappers around code I use myself
 
-The shell integrations under `clai.shell.*` are ordinary, composable Clojure
-functions for `git`, `docker`, `task`, and the browser. They are what the
-agent's `run_command` and `eval_clojure` reach for, and they are what I type in
-the REPL:
+The shell integrations under `clai.shell.modules.*` are ordinary, composable
+Clojure functions for `git`, `docker`, `task`, and the browser. They are what
+the agent's `run_command` and `eval_clojure` reach for, and they are what I
+type in the REPL:
 
 ```clojure
 (->> (git/status {:dir "/repo"}) :untracked (map :path))
@@ -359,21 +359,23 @@ event and appended to the log.
 
 A few namespace landmarks, if you are reading the code:
 
-| Namespace                           | Role                                                                          |
-| ----------------------------------- | ----------------------------------------------------------------------------- |
-| `clai.core`                         | CLI: `nrepl`, `shell`, `web`.                                                 |
-| `clai.repl`                         | The in-process REPL client: `new!`, `prompt!`, `resume!`, session namespaces. |
-| `clai.agent.core`                   | The agent: configuration, tool registries, prompt execution.                  |
-| `clai.agent.chat`                   | The chat loop: provider turns, tool rounds, streamed updates.                 |
-| `clai.postgres.sessions`            | Session storage, session operations, and session namespaces.                  |
-| `clai.providers.core` / `.protocol` | Provider resolution and the provider interface.                               |
-| `clai.agent.tools.*`                | Tool schemas, immutable registries, invocation, and the built-ins.            |
-| `clai.agent.events`                 | The event vocabulary shared by the loop, the log, the REPL and the UI.        |
-| `clai.postgres.*`                   | Session, note, plugin, config, git, user and stats storage.                   |
-| `clai.daemon.http` / `.nrepl`       | The web daemon, the JSON API and the nREPL bridge.                            |
-| `clai.home.core`                    | The namespace `eval_clojure` runs in — the agent's REPL.                      |
-| `clai.shell.*`                      | REPL-friendly `git`, `docker`, `task`, browser and process helpers.           |
-| `clai.plugins`                      | Jar plugin loading and the middleware hooks.                                  |
+| Namespace                             | Role                                                                           |
+| ------------------------------------- | ------------------------------------------------------------------------------ |
+| `clai.core`                           | CLI: `nrepl`, `shell`, `web`.                                                  |
+| `clai.repl`                           | The in-process REPL client: `new!`, `prompt!`, `resume!`, session namespaces. |
+| `clai.agent.core`                     | The agent: configuration, tool registries, prompt execution.                   |
+| `clai.agent.chat`                     | The chat loop: provider turns, tool rounds, streamed updates.                  |
+| `clai.session.store` / `.operations`  | Session rows, their event log, and the create/load/list/resume operations.    |
+| `clai.session.events` / `.compaction` | The session event vocabulary and how a history is compacted.                  |
+| `clai.session.namespace` / `.titles`  | The namespace a session's code runs in, and automatic session titles.         |
+| `clai.session.stats`                  | Usage aggregates over the session event log.                                   |
+| `clai.providers.core` / `.protocol`   | Provider resolution and the provider interface.                               |
+| `clai.agent.tools.*`                  | Tool schemas, immutable registries, invocation, and the built-ins.            |
+| `clai.postgres.*`                     | Note, plugin, config, git and user storage.                                    |
+| `clai.daemon.http` / `.nrepl`         | The web daemon, the JSON API and the nREPL bridge.                             |
+| `clai.home.core`                      | The namespace `eval_clojure` runs in — the agent's REPL.                       |
+| `clai.shell.modules.*`                | REPL-friendly `git`, `docker`, `task`, browser and process helpers.           |
+| `clai.plugins`                        | Jar plugin loading and the middleware hooks.                                  |
 
 If you are skimming the code rather than reading it, four files carry most of
 the ideas: `src/clai/repl.clj` (driving a session), `src/clai/agent/chat.clj`

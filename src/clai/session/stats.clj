@@ -1,9 +1,9 @@
-(ns clai.postgres.stats
+(ns clai.session.stats
   "Usage statistics about `clai`'s sessions and tool calls, read from
   PostgreSQL.
 
   The session event log (`agent_session_event`, see
-  `clai.postgres.sessions`) records everything a session does: its
+  `clai.session.store`) records everything a session does: its
   prompts, the model's replies and thoughts, and the tool calls it made. Those
   rows are the source of every number here, so the statistics cover the whole
   history of the database rather than one daemon's lifetime.
@@ -35,7 +35,7 @@
   ## Example
 
       (require '[clai.postgres.core :as pg]
-               '[clai.postgres.stats :as stats])
+               '[clai.session.stats :as stats])
 
       (def client (pg/open {:host \"localhost\"
                             :database \"clai\"

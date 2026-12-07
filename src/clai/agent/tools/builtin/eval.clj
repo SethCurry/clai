@@ -3,7 +3,7 @@
   own running runtime.
 
   Code runs in the namespace the call's session owns, `sessions.<session-id>`
-  (see `clai.postgres.sessions`), which is the namespace a user REPL in
+  (see `clai.session.namespace`), which is the namespace a user REPL in
   that session sits in and which is seeded with helpers for inspecting the
   live session: the tools the agent can call, the session's stored history,
   the namespaces and Vars of the running process, and the active plugins. A
@@ -13,7 +13,7 @@
   While a call is being evaluated, its session context is bound to
   [[*context*]] so that evaluated code can look at the live session."
   (:require [clai.agent.tools.builtin.common :as common]
-            [clai.postgres.sessions :as session]
+            [clai.session.namespace :as session]
             [clai.util :as util]
             [clojure.string :as str]
             [taoensso.telemere :as tel])
@@ -249,7 +249,7 @@
 ;; runs in and what that namespace already provides, which helpers report the
 ;; live session, and that `def` is how a value survives to the next call and
 ;; into the user's own REPL in the same namespace. Keep it in sync with
-;; `clai.postgres.sessions` and `clai.home.core`.
+;; `clai.session.namespace` and `clai.home.core`.
 (def tool-description
   "Evaluate one Clojure expression in the same live JVM the agent runs in,
   and get back what it printed plus `=> <pr-str value>`. State persists

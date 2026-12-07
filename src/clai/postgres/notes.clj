@@ -34,7 +34,7 @@
 
   Every function takes a `clai.postgres.core/Client` as its first argument
   and ensures the schema on first use, like
-  `clai.postgres.sessions`. Note ids are exposed as strings, and lookups
+  `clai.session.store`. Note ids are exposed as strings, and lookups
   that do not name a row return nil rather than throwing.
 
   ## Example

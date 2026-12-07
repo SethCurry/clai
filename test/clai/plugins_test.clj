@@ -1,7 +1,7 @@
 (ns clai.plugins-test
   "Tests for the plugin registry, hook composition, and jar loading."
   (:require [clai.postgres.core :as postgres]
-            [clai.agent.events :as events]
+            [clai.session.events :as events]
             [clai.plugins :as plugins]
             [clai.postgres.plugins :as plugins-store]
             [clai.test-support :refer [instrument quiet-logs]]

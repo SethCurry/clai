@@ -1,7 +1,7 @@
-(ns clai.shell.task-test
-  "Tests for the task-binary helpers in `clai.shell.task`."
-  (:require [clai.shell.cli :as cli]
-            [clai.shell.task :as task]
+(ns clai.shell.modules.task-test
+  "Tests for the task-binary helpers in `clai.shell.modules.task`."
+  (:require [clai.shell.modules.cli :as cli]
+            [clai.shell.modules.task :as task]
             [clojure.java.io :as io]
             [clojure.string :as str]
             [clojure.test :refer :all])

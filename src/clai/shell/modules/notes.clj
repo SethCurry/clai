@@ -1,4 +1,4 @@
-(ns clai.shell.notes
+(ns clai.shell.modules.notes
   "Operations on the stored notes.
 
   Each operation takes the agent map from `clai.agent.core/make-agent` first

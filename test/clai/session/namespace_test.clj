@@ -1,10 +1,10 @@
-(ns clai.postgres.session-namespaces-test
-  "Tests for the session-namespace half of `clai.postgres.sessions`:
+(ns clai.session.namespace-test
+  "Tests for `clai.session.namespace`:
   the namespace a session's code runs in.
 
   The namespaces these tests build are real, so each one is removed again
   afterwards to keep a repeated run in one JVM reproducible."
-  (:require [clai.postgres.sessions :as session]
+  (:require [clai.session.namespace :as session]
             [clai.test-support :refer [instrument quiet-logs]]
             [clojure.string :as str]
             [clojure.test :refer :all]

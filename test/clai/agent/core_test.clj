@@ -2,15 +2,16 @@
   "Tests for the in-process agent in `clai.agent.core`, in particular that a
   prompt actually reaches the model and that streamed updates validate against
   the canonical session event schema."
-  (:require [clai.agent.compaction :as compaction]
+  (:require [clai.session.compaction :as compaction]
             [clai.agent.configs :as configs]
             [clai.agent.core :as agent]
             [clai.providers.ollama :as ollama]
             [clai.providers.openrouter :as openrouter]
-            [clai.agent.titles :as titles]
+            [clai.session.titles :as titles]
             [clai.postgres.configs :as agent-configs]
-            [clai.postgres.sessions :as sessions]
-            [clai.agent.events :as events]
+            [clai.session.operations :as sessions]
+            [clai.session.store :as store]
+            [clai.session.events :as events]
             [clai.plugins :as plugins]
             [clai.postgres.plugins :as plugins-store]
             [clai.test-support :refer [quiet-logs instrument memory-session-store]]
@@ -122,7 +123,7 @@
                (events/content->text (:content (last @updates)))))))))
 
 (defn- title-request?
-  "True when `req` is the direct title call `clai.agent.titles` makes -- the
+  "True when `req` is the direct title call `clai.session.titles` makes -- the
   one request that carries no tools and opens with the title instruction."
   [req]
   (str/includes? (str (-> req :messages first :content)) titles/instruction))
@@ -184,7 +185,7 @@
 
   `/api/chat` answers three kinds of request: a chat turn (`:tools` present)
   with `pong`, a summarization request (the direct call
-  `clai.agent.compaction` makes, whose system message is
+  `clai.session.compaction` makes, whose system message is
   `compaction/summarize-instruction`) with `summary`, and a session-title
   request with a fixed title. `f` receives the chat request bodies and the
   summarization requests, each collected in an atom."
@@ -248,7 +249,7 @@
                                           @updates)))))
              "the update carries the summary")
          (is (= (conj (mapv :content messages) "pong")
-                (mapv :content (:history (sessions/load-session test-client
+                (mapv :content (:history (store/load-session test-client
                                                                 sessionId))))
              "the compacted history replaces the stored one, and the reply is
               appended to it"))))))
@@ -365,7 +366,7 @@
            (is (= "42" configId)
                "the session records the selected configuration")
            (is (= [{:role "system" :content "config prompt"}]
-                  (take 1 (:history (sessions/load-session test-client
+                  (take 1 (:history (store/load-session test-client
                                                        sessionId))))
                "the configuration's prompt replaces the daemon prompt")
            (prompt! handler sessionId "ping" updates)
@@ -398,7 +399,7 @@
                                       handler
                                       {:cwd      "/tmp"
                                        :configId (:configId config)})]
-                                 (-> (sessions/load-session test-client
+                                 (-> (store/load-session test-client
                                                             sessionId)
                                      :history
                                      first
@@ -545,7 +546,7 @@
        (fn [handler requests updates]
          (let [{:keys [sessionId]} (sessions/new-session! handler {:cwd (.getPath dir)})]
            (is (= [{:role "system" :content "base prompt\n\nProject rules."}]
-                  (take 1 (:history (sessions/load-session test-client
+                  (take 1 (:history (store/load-session test-client
                                                        sessionId))))
                "AGENTS.md is appended to the configured system prompt")
            (prompt! handler sessionId "ping" updates)
@@ -566,7 +567,7 @@
        (fn [handler requests updates]
          (let [{:keys [sessionId]} (sessions/new-session! handler {:cwd (.getPath dir)})]
            (is (= [{:role "system" :content "Only project rules."}]
-                  (take 1 (:history (sessions/load-session test-client
+                  (take 1 (:history (store/load-session test-client
                                                        sessionId)))))
            (prompt! handler sessionId "ping" updates)
            (is (= "Only project rules."
@@ -586,7 +587,7 @@
          (let [{:keys [sessionId]} (sessions/new-session! handler {:cwd (.getPath dir)})]
            (prompt! handler sessionId "ping" updates)
            (is (= [{:role "user" :content "ping"}]
-                  (take 1 (:history (sessions/load-session test-client
+                  (take 1 (:history (store/load-session test-client
                                                        sessionId))))
                "a blank AGENTS.md adds no system message"))))
       (finally
@@ -608,7 +609,7 @@
        (is (= "pong"
               (events/content->text (:content (second @updates)))))
        (is (= "let me think about this"
-              (:thinking (last (:history (sessions/load-session
+              (:thinking (last (:history (store/load-session
                                           test-client sessionId)))))
            "thinking is persisted so a resumed session can replay it")))))
 
@@ -647,7 +648,7 @@
                (:messages (second @requests)))
             "the chat turn sees the prompt but nothing from the title request")
         (is (= "Fix the flaky build"
-               (:title (sessions/load-session test-client sessionId))))
+               (:title (store/load-session test-client sessionId))))
         (is (= [{:sessionId sessionId
                  :title     "Fix the flaky build"
                  :cwd       "/tmp"}]
@@ -655,7 +656,7 @@
             "the renamed summary is relayed to :on-title")
         (is (= [{:role "user" :content "the build keeps flaking on CI"}
                 {:role "assistant" :content "pong"}]
-               (:history (sessions/load-session test-client sessionId)))
+               (:history (store/load-session test-client sessionId)))
             "the title exchange leaves no events in the session history")
         (is (= ["agent_message"] (mapv :type @updates))
             "the title is not streamed as a chat update")))))
@@ -687,7 +688,7 @@
                 "one title request, then one chat request per prompt")
             (is (= 1 (count @titled)))
             (is (= "Session title"
-                   (:title (sessions/load-session test-client sessionId))))))
+                   (:title (store/load-session test-client sessionId))))))
 
         (testing "a session created with a title keeps it"
           (reset! requests [])
@@ -701,7 +702,7 @@
             (is (= 1 (count @requests))
                 "no title request is sent for an already-named session")
             (is (= "Already named"
-                   (:title (sessions/load-session test-client sessionId))))))))))
+                   (:title (store/load-session test-client sessionId))))))))))
 
 (deftest prompt-accumulates-history
   (run-with-stubbed-ollama

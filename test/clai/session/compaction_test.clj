@@ -1,9 +1,9 @@
-(ns clai.agent.compaction-test
-  "Tests for `clai.agent.compaction`: how a compaction summary is written into
+(ns clai.session.compaction-test
+  "Tests for `clai.session.compaction`: how a compaction summary is written into
   a session's system prompt, read back out of it, and replayed to a client;
   estimating the size of a session history, deciding what a compaction keeps,
   and summarizing the rest with the session's own model."
-  (:require [clai.agent.compaction :as compaction]
+  (:require [clai.session.compaction :as compaction]
             [clai.providers.protocol :as protocol]
             [clai.test-support :refer [instrument quiet-logs]]
             [clojure.string :as str]
@@ -61,7 +61,7 @@
 (defn- compacted
   "The history a session reads back after `result`: the summary appended to
   the session's system prompt, then the messages the compaction kept verbatim
-  (which is what `clai.postgres.sessions` reconstructs)."
+  (which is what `clai.session.store` reconstructs)."
   [history result]
   (let [[systems messages] (split-with #(= "system" (:role %)) history)]
     (into (compaction/append-summary systems (:summary result))

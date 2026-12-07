@@ -8,7 +8,7 @@
 
   Functions take a `clai.postgres.core/Client` as their first argument and
   ensure the storage schema exists on first use, just like
-  `clai.postgres.sessions`.
+  `clai.session.store`.
 
   ## Example
 

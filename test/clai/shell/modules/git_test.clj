@@ -1,7 +1,7 @@
-(ns clai.shell.git-test
-  "Tests for the git CLI helpers in `clai.shell.git`."
-  (:require [clai.shell.cli :as cli]
-            [clai.shell.git :as git]
+(ns clai.shell.modules.git-test
+  "Tests for the git CLI helpers in `clai.shell.modules.git`."
+  (:require [clai.shell.modules.cli :as cli]
+            [clai.shell.modules.git :as git]
             [clojure.java.io :as io]
             [clojure.string]
             [clojure.test :refer :all])

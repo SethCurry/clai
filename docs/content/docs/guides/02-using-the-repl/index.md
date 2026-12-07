@@ -174,10 +174,10 @@ namespace stay in place.
 
 ## Shell helpers
 
-The `clai.shell.*` namespaces are ordinary, composable Clojure functions for
-`git`, `docker`, `task`, and the browser. They are what the agent's
-`run_command` and `eval_clojure` reach for, and they are what you type in the
-REPL.
+The `clai.shell.modules.*` namespaces are ordinary, composable Clojure
+functions for `git`, `docker`, `task`, and the browser. They are what the
+agent's `run_command` and `eval_clojure` reach for, and they are what you type
+in the REPL.
 
 ```clojure
 (->> (git/status {:dir "/repo"}) :untracked (map :path))

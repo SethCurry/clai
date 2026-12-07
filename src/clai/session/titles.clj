@@ -1,4 +1,4 @@
-(ns clai.agent.titles
+(ns clai.session.titles
   "Automatic titles for new sessions.
 
   A session is named from its first message: [[generate-title]] asks the model
@@ -11,13 +11,13 @@
   normalizes the reply: the first non-blank line, without quoting, list
   markers, or trailing punctuation, truncated to five words.
 
-      (require '[clai.agent.titles :as titles])
+      (require '[clai.session.titles :as titles])
 
       (titles/clean-title \"\\\"Fix the flaky CI build.\\\"\")
       ;; => \"Fix the flaky CI build\""
   (:require [clai.providers.protocol :as protocol]
-            [clai.agent.events :as events]
-            [clai.postgres.sessions :as session]
+            [clai.session.events :as events]
+            [clai.session.operations :as session]
             [clai.util :as util]
             [clojure.string :as str]
             [taoensso.telemere :as tel]))

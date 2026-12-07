@@ -1,9 +1,9 @@
-(ns clai.postgres.stats-test
-  "Tests for the usage statistics that `clai.postgres.stats` derives
+(ns clai.session.stats-test
+  "Tests for the usage statistics that `clai.session.stats` derives
   from the session event log."
   (:require [clai.postgres.core :as pg]
-            [clai.postgres.sessions :as sessions]
-            [clai.postgres.stats :as stats]
+            [clai.session.store :as sessions]
+            [clai.session.stats :as stats]
             [clai.test-support :refer [quiet-logs]]
             [clojure.test :refer :all]))
 
@@ -190,7 +190,7 @@
 ;; It only runs when CLAI_TEST_POSTGRES_URL points at a disposable database:
 ;;
 ;;   CLAI_TEST_POSTGRES_URL=jdbc:postgresql://localhost:5432/clai \
-;;     lein test clai.postgres.stats-test
+;;     lein test clai.session.stats-test
 
 (deftest usage-stats-read-the-event-log
   (if-let [url (System/getenv "CLAI_TEST_POSTGRES_URL")]

@@ -1,6 +1,6 @@
-(ns clai.shell.cli-test
-  "Tests for the shared CLI process helpers in `clai.shell.cli`."
-  (:require [clai.shell.cli :as cli]
+(ns clai.shell.modules.cli-test
+  "Tests for the shared CLI process helpers in `clai.shell.modules.cli`."
+  (:require [clai.shell.modules.cli :as cli]
             [clojure.java.io :as io]
             [clojure.string :as str]
             [clojure.test :refer :all])

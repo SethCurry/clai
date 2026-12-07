@@ -6,10 +6,11 @@
   rendering, and namespace bookkeeping."
   (:require [clai.agent.core :as agent]
             [clai.providers.ollama.prompt :as ollama-prompt]
-            [clai.agent.events :as events]
+            [clai.session.events :as events]
             [clai.repl :as repl]
-            [clai.postgres.sessions :as session]
-            [clai.shell.cli :as cli]
+            [clai.session.namespace :as session-ns]
+            [clai.session.operations :as session]
+            [clai.shell.modules.cli :as cli]
             [clai.test-support :refer [instrument quiet-logs]]
             [clojure.java.io :as io]
             [clojure.string :as str]
@@ -156,7 +157,7 @@
 (deftest new!-enters-the-session-namespace
   (binding [*ns* (the-ns 'user)]
     (let [session (repl/new! {:cwd "/tmp"})
-          ns-sym  (session/ns-symbol session)
+          ns-sym  (session-ns/ns-symbol session)
           ns      (find-ns ns-sym)]
       (is (= 'sessions.stub-session ns-sym))
       (is (identical? ns *ns*))
@@ -166,8 +167,8 @@
 
 (deftest new!-builds-the-session-namespace
   (let [built  (promise)
-        build! session/build!]
-    (with-redefs [session/build!
+        build! session-ns/build!]
+    (with-redefs [session-ns/build!
                   (fn [opts]
                     (deliver built opts)
                     (build! opts))]
@@ -183,7 +184,7 @@
     (is (= "stub-session" (repl/current-session-id)))
     ;; Returning to an earlier session's namespace selects its session again,
     ;; even though the global current-session now points at the new one.
-    (binding [*ns* (the-ns (session/ns-symbol "older"))]
+    (binding [*ns* (the-ns (session-ns/ns-symbol "older"))]
       (is (= "older" (repl/current-session-id))))
     (is (= "stub-session" (repl/current-session-id)))))
 
@@ -191,8 +192,8 @@
   (binding [*ns* (the-ns 'user)]
     (repl/resume! {:sessionId "older" :cwd "/tmp"})
     (repl/new! {:cwd "/"})
-    (let [older  (find-ns (session/ns-symbol "older"))
-          newer  (find-ns (session/ns-symbol "stub-session"))
+    (let [older  (find-ns (session-ns/ns-symbol "older"))
+          newer  (find-ns (session-ns/ns-symbol "stub-session"))
           cwd-of (fn [ns] (get (ns-interns ns) '*cwd*))]
       (is (= "/tmp" (var-get (cwd-of older))))
       (is (= "/" (var-get (cwd-of newer))))
@@ -201,7 +202,7 @@
       ;; The Var is dynamic, so a `binding` can shadow it per call.
       (is (= "/usr"
              (binding [*ns* older]
-               (eval '(binding [*cwd* "/usr"] (clai.shell.cli/pwd))))))
+               (eval '(binding [*cwd* "/usr"] (clai.shell.modules.cli/pwd))))))
       ;; Shell helpers read the cwd of the namespace they are called from.
       (is (= (.getAbsolutePath (io/file "/tmp"))
              (binding [*ns* older] (cli/pwd))))

@@ -28,9 +28,9 @@
   this to choose the active plugins for their sessions.
 
     :namespace-builder  Middleware around
-                        `clai.postgres.sessions/build!`. `(fn [ctx next]
+                        `clai.session.namespace/build!`. `(fn [ctx next]
                         ...)`, where `ctx` has `:opts` (the
-                        `clai.postgres.sessions/BuildOpts` map) and
+                        `clai.session.namespace/BuildOpts` map) and
                         `:plugin`. Call `(next ctx)` to continue with the next
                         plugin and ultimately the default builder. Returns a
                         namespace.
@@ -285,8 +285,8 @@
 
 (defn build-namespace
   "Run the `:namespace-builder` hooks around `base` and return the resulting
-  namespace. `opts` is the `clai.postgres.sessions/BuildOpts` map
-  normally passed to `clai.postgres.sessions/build!`; its `:plugins`
+  namespace. `opts` is the `clai.session.namespace/BuildOpts` map
+  normally passed to `clai.session.namespace/build!`; its `:plugins`
   key selects the active plugins."
   {:malli/schema [:-> :map [:fn fn?] [:fn #(instance? clojure.lang.Namespace %)]]}
   [opts base]

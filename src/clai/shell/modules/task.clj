@@ -1,4 +1,4 @@
-(ns clai.shell.task
+(ns clai.shell.modules.task
   "REPL-friendly helpers for driving the `task` binary (go-task).
 
   The core primitive is [[run]]. It starts `task` directly (never through a
@@ -31,9 +31,9 @@
   The working directory is virtual and shared with the other CLI helper
   namespaces. It comes from `:dir`, then the calling namespace's own `*cwd*`
   (each session namespace created by `clai.repl` has one), then the
-  process-wide `clai.shell.cli/*cwd*`, then the JVM's working directory. It
-  can be set for a single call with the `:dir` option or bound for a series of
-  calls:
+  process-wide `clai.shell.modules.cli/*cwd*`, then the JVM's working
+  directory. It can be set for a single call with the `:dir` option or bound
+  for a series of calls:
 
       (binding [*cwd* \"/project\"]        ; in a session namespace
         (task/list))
@@ -56,9 +56,9 @@
     :vars        task variables as a map or sequence of `KEY=value` strings
 
   As with the other CLI helpers, commands are run with the configured timeout
-  (`clai.shell.cli/*timeout-ms*`, 30 seconds by default)."
+  (`clai.shell.modules.cli/*timeout-ms*`, 30 seconds by default)."
   (:refer-clojure :exclude [list run!])
-  (:require [clai.shell.cli :as cli]
+  (:require [clai.shell.modules.cli :as cli]
             [clojure.string :as str]))
 
 ;; ---------------------------------------------------------------------------

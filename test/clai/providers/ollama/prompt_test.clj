@@ -1,9 +1,9 @@
 (ns clai.providers.ollama.prompt-test
   "Tests for prompt normalization and history replay in
   `clai.providers.ollama.prompt`."
-  (:require [clai.agent.compaction :as compaction]
+  (:require [clai.session.compaction :as compaction]
             [clai.providers.ollama.prompt :as ollama-prompt]
-            [clai.agent.events :as events]
+            [clai.session.events :as events]
             [clai.test-support :refer [quiet-logs]]
             [clojure.string :as str]
             [clojure.test :refer :all])

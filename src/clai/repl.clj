@@ -8,7 +8,7 @@
   goes through stdio or a wire protocol, so the agent can be driven from a
   REPL while stdout stays available for the conversation itself.
 
-  Prompt updates arrive as event-shaped maps from `clai.agent.events` and are
+  Prompt updates arrive as event-shaped maps from `clai.session.events` and are
   rendered as they happen, so model text and tool activity are visible while
   the prompt runs.
 
@@ -21,7 +21,7 @@
       (disconnect!)                      ; drop the in-process agent reference
 
   Every session gets its own namespace, `sessions.<session-id>`, built by
-  `clai.postgres.sessions/build!` (see that namespace). [[new!]] and
+  `clai.session.namespace/build!` (see that namespace). [[new!]] and
   [[resume!]] create or reuse it and move the REPL into it with `in-ns`, so the
   prompt and the agent's `eval_clojure` calls evaluate in the same namespace.
   It also gets its own `current-session` and `*cwd*` Vars, so returning to it
@@ -33,9 +33,10 @@
   (new!))` drives a different agent."
   (:require [clai.agent.core :as agent]
             [clai.providers.ollama.prompt :as ollama-prompt]
-            [clai.agent.events :as events]
+            [clai.session.events :as events]
             [clai.postgres.plugins :as plugins]
-            [clai.postgres.sessions :as session]
+            [clai.session.namespace :as session-ns]
+            [clai.session.operations :as session]
             [clojure.java.shell :as shell]
             [clojure.string :as str]))
 
@@ -77,7 +78,7 @@
   helpers directly, for example) fall back to the global [[current-session]]."
   []
   (let [v (ns-resolve *ns* 'current-session)]
-    (session/session-id (if (var? v) @v current-session))))
+    (session-ns/session-id (if (var? v) @v current-session))))
 
 ;; ---------------------------------------------------------------------------
 ;; Rendering event updates
@@ -213,13 +214,13 @@
 (defn- select-session!
   "Make `session` current and move the REPL into the namespace built for it.
 
-  `clai.postgres.sessions/build!` creates or updates `sessions.<id>`;
+  `clai.session.namespace/build!` creates or updates `sessions.<id>`;
   `*ns*` is then switched there with `in-ns`, so the prompt and subsequent
   evaluations run in the session's namespace -- the same namespace the agent's
   `eval_clojure` evaluates in."
   [session]
   (alter-var-root #'current-session (constantly session))
-  (let [ns (session/build! {:session session})]
+  (let [ns (session-ns/build! {:session session})]
     (in-ns (ns-name ns))
     session))
 
@@ -246,9 +247,9 @@
   directory); a bare string is read as the working directory. Returns the new
   session map."
   {:malli/schema [:function
-                  [:=> [:cat] session/Session]
+                  [:=> [:cat] session-ns/Session]
                   [:=> [:cat [:maybe [:or NewSessionOpts :string]]]
-                   session/Session]]}
+                   session-ns/Session]]}
   ([] (new! nil))
   ([opts]
    (let [opts    (if (string? opts) {:cwd opts} opts)
@@ -274,9 +275,9 @@
   optionally `:cwd`. An unknown id degrades to a new session. Returns the
   resumed session map."
   {:malli/schema [:function
-                  [:=> [:cat] session/Session]
+                  [:=> [:cat] session-ns/Session]
                   [:=> [:cat [:maybe [:or ResumeOpts :string]]]
-                   session/Session]]}
+                   session-ns/Session]]}
   ([] (resume! nil))
   ([arg]
    (let [agent   (connect!)
@@ -330,9 +331,9 @@
   "Send `content` to the current session and stream the agent's reply.
 
   An untitled session is named from its first prompt; the generated title is
-  printed as a `[title]` line (see `clai.agent.titles`). A session whose
+  printed as a `[title]` line (see `clai.session.titles`). A session whose
   history outgrows the agent's token budget is compacted first, and its summary
-  is printed as a `compacted>` line (see `clai.agent.compaction`).
+  is printed as a `compacted>` line (see `clai.session.compaction`).
 
   `content` is a string or event content blocks. `opts` may carry an explicit
   `:sessionId`. Returns the prompt result (`{:stopReason \"end_turn\"}`)."

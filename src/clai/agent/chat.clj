@@ -7,19 +7,19 @@
   (`clai.agent.tools.invoke`), appends the results, and chats again -- until
   the model replies with a plain message or the configured tool-round cap is
   reached. Tool activity and model reasoning stream to the caller as
-  event-shaped maps from `clai.agent.events`, through the `:on-update`
+  event-shaped maps from `clai.session.events`, through the `:on-update`
   callback (see [[emit!]]).
 
   The history each turn sends is [[chat-history]]: the session's recorded
   history, compacted first when it has grown past the agent's
-  `:compact-after-tokens` budget (see `clai.agent.compaction`)."
-  (:require [clai.agent.compaction :as compaction]
+  `:compact-after-tokens` budget (see `clai.session.compaction`)."
+  (:require [clai.session.compaction :as compaction]
             [clai.providers.messages :as messages]
             [clai.providers.protocol :as protocol]
             [clai.agent.tools.invoke :as tool-invoke]
             [clai.agent.tools.registry :as tools-registry]
-            [clai.postgres.sessions :as sessions]
-            [clai.agent.events :as events]
+            [clai.session.store :as sessions]
+            [clai.session.events :as events]
             [clai.plugins :as plugins]
             [clai.util :as util]
             [clojure.string :as str]
@@ -245,7 +245,7 @@
   "The history to send for the next chat turn.
 
   Compacts the session first when its history has grown past the agent's token
-  budget (see `clai.agent.compaction`): the summary is recorded as a compaction
+  budget (see `clai.session.compaction`): the summary is recorded as a compaction
   event -- the session's log is left intact, so reading it back ignores the
   messages the summary stands in for -- and a `session_compaction` update is
   relayed to the caller, so a client can show what they became."

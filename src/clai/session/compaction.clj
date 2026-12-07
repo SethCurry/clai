@@ -1,4 +1,4 @@
-(ns clai.agent.compaction
+(ns clai.session.compaction
   "Keeping a session's history inside a token budget, and the summary that
   stands in for the messages a compaction replaces.
 
@@ -25,8 +25,8 @@
   only needs to be a good guess.
 
   A session's history is an append-only event log (see
-  `clai.postgres.sessions`). Compacting never rewrites that log: it appends one
-  `compaction` event (see `clai.agent.events/CompactionEvent`) saying that
+  `clai.session.store`). Compacting never rewrites that log: it appends one
+  `compaction` event (see `clai.session.events/CompactionEvent`) saying that
   every earlier event is summarized by its `:summary`, except the last
   `:keep` messages. Reading the session back therefore keeps the system
   messages that open it, appends the summary to them, drops the messages the
@@ -45,7 +45,7 @@
   `compaction` event, so the older messages stay in the log and reading the
   session back ignores them.
 
-      (require '[clai.agent.compaction :as compaction])
+      (require '[clai.session.compaction :as compaction])
 
       (compaction/history-tokens history)
       ;; => 15234
@@ -63,7 +63,7 @@
       (compaction/summary-text (first *1))
       ;; => \"The user asked for pongs.\""
   (:require [clai.providers.protocol :as protocol]
-            [clai.agent.events :as events]
+            [clai.session.events :as events]
             [clai.util :as util]
             [clojure.string :as str]
             [taoensso.telemere :as tel]))
@@ -391,7 +391,7 @@
   budget itself; a missing, nil, or zero budget leaves the history alone. On
   success returns `{:summary <summary text> :keep <messages left verbatim>
   :update <session_compaction update>}`, where the caller records the summary
-  as a compaction event (see `clai.postgres.sessions/append-compaction`): the
+  as a compaction event (see `clai.session.store/append-compaction`): the
   summary replaces every message before it except the `:keep` most recent
   ones -- the turn in progress always among them, so the agent can carry on
   with it.

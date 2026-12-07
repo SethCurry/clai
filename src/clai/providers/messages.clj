@@ -16,7 +16,7 @@
   OpenAI-style `tool_calls` (JSON-string arguments, `:type \"function\"`) are
   converted into it by `clai.providers.openrouter/assistant-message`, so
   the helpers here work on any provider's messages."
-  (:require [clai.agent.events :as events]
+  (:require [clai.session.events :as events]
             [clojure.string :as str])
   (:import [java.util UUID]))
 
@@ -93,7 +93,7 @@
 (defn tool-call-name
   "Extract the function name from a `tool_calls` entry.
 
-  Canonical `clai.agent.events/ToolCallContent` values have no function name,
+  Canonical `clai.session.events/ToolCallContent` values have no function name,
   so this returns nil for them."
   {:malli/schema [:-> ToolCall [:maybe :string]]}
   [call]
@@ -116,7 +116,7 @@
   (str (or (tool-call-name call) "?") " " (pr-str (tool-call-arguments call))))
 
 (defn tool-result-status
-  "The terminal `clai.agent.events/ToolCallStatus` a tool call's recorded
+  "The terminal `clai.session.events/ToolCallStatus` a tool call's recorded
   `result` implies: `failed` when the result is an error message, `completed`
   otherwise."
   {:malli/schema [:-> :any #'events/ToolCallStatus]}

@@ -84,7 +84,7 @@
 
   If none of these exist, an empty map is returned and `clai` behaves exactly
   as it did before config-file support (env vars + defaults)."
-  (:require [clai.agent.compaction :as compaction]
+  (:require [clai.session.compaction :as compaction]
             [clai.providers.core :as providers]
             [clai.agent.tools.builtin :as tools-builtin]
             [clai.agent.tools.registry :as tools-registry]
@@ -360,9 +360,9 @@
 
 (defn resolve-compact-after-tokens
   "Resolve the token budget a session's history may reach before the agent
-  compacts it (see `clai.agent.compaction`). Precedence: `cfg`'s
+  compacts it (see `clai.session.compaction`). Precedence: `cfg`'s
   `:compact-after-tokens`, then `CLAI_COMPACT_AFTER_TOKENS`, then
-  `clai.agent.compaction/default-after-tokens`.
+  `clai.session.compaction/default-after-tokens`.
 
   A budget of 0 turns compaction off, so a session's history grows exactly as
   far as its model's context window allows."

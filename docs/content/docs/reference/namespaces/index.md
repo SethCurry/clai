@@ -12,9 +12,9 @@ toc: true
 ## Sessions and namespaces
 
 Every session has exactly one Clojure namespace, `sessions.<id>`.
-`clai.repl/session-ns` derives the symbol from a session map or id, replacing
-anything outside letters, digits, `.`, `_`, and `-` with `_`.
-`clai.repl/namespace-builder` creates or refreshes it: a fresh namespace is
+`clai.session.namespace/ns-symbol` derives the symbol from a session map or
+id, replacing anything outside letters, digits, `.`, `_`, and `-` with `_`.
+`clai.session.namespace/build!` creates or refreshes it: a fresh namespace is
 seeded from `user` and the `clai.repl` helpers, while an existing one keeps
 the definitions made in it. The builder also interns the session's
 `current-session` and `*cwd*` Vars, which is what keeps evaluations in that
@@ -27,8 +27,8 @@ or replace the resulting namespace entirely.
 
 | Piece                                | Role                                                                                        |
 | ------------------------------------ | ------------------------------------------------------------------------------------------- |
-| `clai.repl/session-ns`               | Session map or id &rarr; `sessions.<id>` symbol.                                            |
-| `clai.repl/namespace-builder`        | Builds or refreshes the namespace and runs the plugin hooks.                                |
+| `clai.session.namespace/ns-symbol`   | Session map or id &rarr; `sessions.<id>` symbol.                                            |
+| `clai.session.namespace/build!`      | Builds or refreshes the namespace and runs the plugin hooks.                                |
 | `current-session` (in the namespace) | The session map selected there.                                                             |
 | `*cwd*` (in the namespace)           | The directory shell helpers resolve against.                                                |
 | `clai.agent.tools.schema/tool-ctx`   | The session context passed to tool handlers (`:session-id`, `:cwd`, `:tool-registry`, ...). |
@@ -44,24 +44,25 @@ shows how a plugin adds per-namespace tools.
 
 ## Landmarks
 
-| Namespace                           | Role                                                                          |
-| ----------------------------------- | ----------------------------------------------------------------------------- |
-| `clai.core`                         | CLI: `nrepl`, `shell`, `web`.                                                 |
-| `clai.repl`                         | The in-process REPL client: `new!`, `prompt!`, `resume!`, session namespaces. |
-| `clai.agent.core`                   | The agent: configuration, tool registries, prompt execution.                  |
-| `clai.agent.chat`                   | The chat loop: provider turns, tool rounds, streamed updates.                 |
-| `clai.agent.titles` / `.stats`      | Agent-level operations: session titles and usage statistics.                  |
-| `clai.providers.core` / `.protocol` | Provider resolution and the provider interface.                               |
-| `clai.agent.tools.*`                | Tool schemas, immutable registries, invocation, and the built-ins.            |
-| `clai.agent.events`                | The event vocabulary shared by the loop, the log, the REPL and the UI.        |
-| `clai.agent.compaction`            | Compaction summaries and how a client replays them.                           |
-| `clai.postgres.*`                   | Session, note, plugin, config, git and stats storage.                         |
-| `clai.daemon.http` / `.nrepl`       | The web daemon, the JSON API and the nREPL bridge.                            |
-| `clai.home.core`                    | The namespace `eval_clojure` runs in &mdash; the agent's REPL.                |
-| `clai.shell.*`                      | REPL-friendly `git`, `docker`, `task`, browser and process helpers.           |
-| `clai.plugins`                      | Jar plugin loading and the middleware hooks.                                  |
-| `clai.config`                       | Config discovery, resolution, and provider/storage client construction.       |
-| `clai.lsp`                          | `clojure-lsp` process management behind the LSP tools.                        |
+| Namespace                             | Role                                                                           |
+| ------------------------------------- | ------------------------------------------------------------------------------ |
+| `clai.core`                           | CLI: `nrepl`, `shell`, `web`.                                                  |
+| `clai.repl`                           | The in-process REPL client: `new!`, `prompt!`, `resume!`, session namespaces. |
+| `clai.agent.core`                     | The agent: configuration, tool registries, prompt execution.                   |
+| `clai.agent.chat`                     | The chat loop: provider turns, tool rounds, streamed updates.                  |
+| `clai.session.store` / `.operations`  | Session rows, their event log, and the create/load/list/resume operations.    |
+| `clai.session.events` / `.compaction` | The session event vocabulary and how a history is compacted.                  |
+| `clai.session.namespace` / `.titles`  | The namespace a session's code runs in, and automatic session titles.         |
+| `clai.session.stats`                  | Usage aggregates over the session event log.                                   |
+| `clai.providers.core` / `.protocol`   | Provider resolution and the provider interface.                               |
+| `clai.agent.tools.*`                  | Tool schemas, immutable registries, invocation, and the built-ins.            |
+| `clai.postgres.*`                     | Note, plugin, config, git and user storage.                                    |
+| `clai.daemon.http` / `.nrepl`         | The web daemon, the JSON API and the nREPL bridge.                             |
+| `clai.home.core`                      | The namespace `eval_clojure` runs in &mdash; the agent's REPL.                 |
+| `clai.shell.modules.*`                | REPL-friendly `git`, `docker`, `task`, browser and process helpers.           |
+| `clai.plugins`                        | Jar plugin loading and the middleware hooks.                                  |
+| `clai.config`                         | Config discovery, resolution, and provider/storage client construction.       |
+| `clai.lsp`                            | `clojure-lsp` process management behind the LSP tools.                        |
 
 Four files carry most of the design: `src/clai/repl.clj` (driving a session),
 `src/clai/agent/chat.clj` (the loop), `src/clai/agent/tools/registry.clj`
@@ -105,16 +106,16 @@ Also referred: `doc`, `source`, `apropos`, `dir`, `find-doc`, and `pprint`.
 Aliases cover `eval`, `registry`, `sessions`, `clj`, `plugins`, `json`,
 `shell`, `io`, and `str`.
 
-## `clai.shell.*`
+## `clai.shell.modules.*`
 
-| Namespace            | Examples                                                                    |
-| -------------------- | --------------------------------------------------------------------------- |
-| `clai.shell.git`     | `status`, `diff`, `log`, `commit`, `checkout`, `branches`, `blame`          |
-| `clai.shell.docker`  | `ps`, `containers`, `inspect`, `logs`, `exec`, `compose-up`, `compose-down` |
-| `clai.shell.task`    | `list`, `tasks`, `run`, `status`, `dry-run`                                 |
-| `clai.shell.cli`     | `run`, `run!`, `check!`, `pwd`, `cd`, `out`, `echo-result!`                 |
-| `clai.shell.browser` | `browse`, `browse!`, `command`                                              |
-| `clai.shell.help`    | `help`, `help!`, `help-text`                                                |
+| Namespace                    | Examples                                                                    |
+| ---------------------------- | --------------------------------------------------------------------------- |
+| `clai.shell.modules.git`     | `status`, `diff`, `log`, `commit`, `checkout`, `branches`, `blame`          |
+| `clai.shell.modules.docker`  | `ps`, `containers`, `inspect`, `logs`, `exec`, `compose-up`, `compose-down` |
+| `clai.shell.modules.task`    | `list`, `tasks`, `run`, `status`, `dry-run`                                 |
+| `clai.shell.modules.cli`     | `run`, `run!`, `check!`, `pwd`, `cd`, `out`, `echo-result!`                 |
+| `clai.shell.modules.browser` | `browse`, `browse!`, `command`                                              |
+| `clai.shell.modules.help`    | `help`, `help!`, `help-text`                                                |
 
 Each returns a result map (`{:command :exit :out :err :success? ...}`) rather
 than throwing; the `!` variants throw.
@@ -139,12 +140,12 @@ compaction use.
 | Namespace                | Tables / role                             |
 | ------------------------ | ----------------------------------------- |
 | `clai.postgres.core`     | Connection handling and `ensure-schema!`. |
-| `clai.postgres.sessions` | `agent_session`, `agent_session_event`.   |
+| `clai.session.store`     | `agent_session`, `agent_session_event`.   |
 | `clai.postgres.configs`  | `agent_config`.                           |
 | `clai.postgres.plugins`  | `plugin`.                                 |
 | `clai.postgres.git`      | `git_repo`, `git_worktree`.               |
 | `clai.postgres.notes`    | `note`, links, and search.                |
-| `clai.postgres.stats`    | Usage aggregates over the event log.      |
+| `clai.session.stats`     | Usage aggregates over the event log.      |
 | `clai.postgres.users`    | `app_user`, `auth_token`.                 |
 
 `schema/schema.sql` is the canonical DDL. `ensure-schema!` creates what is

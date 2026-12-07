@@ -17,7 +17,7 @@
             [clai.daemon.http.websocket :as websocket]
             [clai.postgres.plugins :as plugins]
             [clai.lib.git :as git]
-            [clai.shell.notes :as notes]
+            [clai.shell.modules.notes :as notes]
             [clojure.string :as str]
             [ring.util.codec :as codec]
             [ring.websocket :as ws])

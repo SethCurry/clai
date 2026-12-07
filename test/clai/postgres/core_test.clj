@@ -168,7 +168,7 @@
 ;; database. Run them with, for example:
 ;;
 ;;   CLAI_TEST_POSTGRES_URL=jdbc:postgresql://localhost:5432/clai \
-;;     lein test clai.postgres.core-test clai.postgres.sessions-test
+;;     lein test clai.postgres.core-test clai.session.store-test
 
 (defn- relation-exists?
   "True when the table or type named `relation` exists in the connection's

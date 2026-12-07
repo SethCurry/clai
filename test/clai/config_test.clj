@@ -1,5 +1,5 @@
 (ns clai.config-test
-  (:require [clai.agent.compaction :as compaction]
+  (:require [clai.session.compaction :as compaction]
             [clai.config :as config]
             [clai.test-support :refer [quiet-logs]]
             [clojure.test :refer :all]))

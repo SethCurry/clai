@@ -1,4 +1,4 @@
-(ns clai.shell.git
+(ns clai.shell.modules.git
   "REPL-friendly helpers for driving the `git` CLI.
 
   The core primitive is [[run]]. It starts `git` directly (never through a
@@ -30,10 +30,10 @@
 
   The working directory is virtual: it comes from `:dir`, then [[*dir*]], then
   the calling namespace's own `*cwd*` (each session namespace created by
-  `clai.repl` has one), then the process-wide `clai.shell.cli/*cwd*`, then the
-  JVM's working directory. It can be set for a single call with the `:dir`
-  option or bound for a series of calls with either git's compatibility var or
-  the calling namespace's cwd:
+  `clai.repl` has one), then the process-wide
+  `clai.shell.modules.cli/*cwd*`, then the JVM's working directory. It can be
+  set for a single call with the `:dir` option or bound for a series of calls
+  with either git's compatibility var or the calling namespace's cwd:
 
       (binding [git/*dir* \"/repo\"] (status))
       (binding [*cwd* \"/repo\"] (status))   ; in a session namespace
@@ -43,7 +43,7 @@
   terminal credential prompts are turned off. Override any of those with the
   `:env` option, for example `{:env {\"GIT_EDITOR\" \"vim\"}}`."
   (:refer-clojure :exclude [merge run!])
-  (:require [clai.shell.cli :as cli]
+  (:require [clai.shell.modules.cli :as cli]
             [clojure.string :as str]))
 
 ;; ---------------------------------------------------------------------------
@@ -53,12 +53,13 @@
 (def ^:dynamic *dir*
   "Deprecated git-specific default working directory. An explicit `:dir`
   option still wins; otherwise this takes precedence over the calling
-  namespace's `*cwd*` (see `clai.shell.cli/current-cwd`)."
+  namespace's `*cwd*` (see `clai.shell.modules.cli/current-cwd`)."
   nil)
 
 (def ^:dynamic *timeout-ms*
   "Deprecated git-specific command timeout. Prefer binding
-  `clai.shell.cli/*timeout-ms*`; when non-nil this still overrides it for git."
+  `clai.shell.modules.cli/*timeout-ms*`; when non-nil this still overrides it
+  for git."
   nil)
 
 (def ^:private default-env
@@ -131,7 +132,7 @@
 
 (defn- split-git-args
   "Separate an optional options map from variadic [[git]] arguments. See
-  `clai.shell.cli/split-args`."
+  `clai.shell.modules.cli/split-args`."
   [args]
   (cli/split-args args))
 

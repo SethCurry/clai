@@ -5,7 +5,7 @@
   and tool selection. It shares the parent's provider clients and working
   directory (and may pick a model from another provider than the parent's),
   but its history is transient: it is not written to the parent
-  session (or to `clai.postgres.sessions` at all), and only its final
+  session (or to `clai.session.store` at all), and only its final
   reply is returned as the tool result. This keeps the parent's context small
   and lets it delegate a focused task -- exploring a directory, drafting a
   file, running a command -- to a narrower agent.

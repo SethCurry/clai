@@ -53,7 +53,7 @@
             [clai.providers.ollama.models :as models]
             [clai.providers.protocol :as protocol]
             [clai.providers.ollama.schemas :as schemas]
-            [clai.agent.events :as events]
+            [clai.session.events :as events]
             [clai.util :as util]
             [taoensso.telemere :as tel]))
 

@@ -13,8 +13,8 @@
             [clai.daemon.http.response :as response]
             [clai.daemon.http.state :as state]
             [clai.daemon.nrepl :as nrepl-bridge]
-            [clai.postgres.sessions :as session]
-            [clai.agent.events :as events]
+            [clai.session.operations :as session]
+            [clai.session.events :as events]
             [clai.util :as util]
             [ring.websocket :as ws]
             [taoensso.telemere :as tel]))
